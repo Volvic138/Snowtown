@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verdauung interaktiv – Atlas des Verdauungstrakts</title>
+<style>
+  :root{
+    --bg:#0d1620;
+    --bg2:#111d29;
+    --card:#162432;
+    --card2:#1c2d3d;
+    --line:#2a3f52;
+    --text:#e6edf3;
+    --muted:#94a8bb;
+    --accent:#34d399;
+    --accent2:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1100px 700px at 18% -10%,#17303f 0%,transparent 60%),
+               radial-gradient(900px 700px at 95% 110%,#1b2b3d 0%,transparent 55%),
+               var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+    display:flex;flex-direction:column;
+    overflow:hidden;
+  }
+  /* ---------- Header ---------- */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;gap:24px;
+    padding:14px 22px;border-bottom:1px solid var(--line);
+    background:rgba(13,22,32,.82);backdrop-filter:blur(10px);
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:13px;min-width:0}
+  .logo{
+    width:42px;height:42px;border-radius:12px;flex:0 0 auto;
+    background:linear-gradient(145deg,#34d399,#0ea5e9);
+    display:grid;place-items:center;font-size:22px;color:#06231c;
+    box-shadow:0 6px 18px rgba(52,211,153,.25);
+  }
+  .brand h1{font-size:18px;margin:0;letter-spacing:.2px;white-space:nowrap}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap}
+  .level-control{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .level-label{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--muted);font-weight:700}
+  .levels{display:flex;background:#0b1620;border:1px solid var(--line);border-radius:11px;padding:4px;gap:3px}
+  .levels button{
+    border:0;background:transparent;color:var(--muted);
+    padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
+    transition:.18s;white-space:nowrap;
+  }
+  .levels button:hover{color:var(--text)}
+  .levels button.active{
+    background:linear-gradient(145deg,#34d399,#10b981);color:#06231c;
+    box-shadow:0 3px 10px rgba(52,211,153,.25);
+  }
+  .levels button[data-level="3"].active{background:linear-gradient(145deg,#f472b6,#e879f9);color:#2b0a22}
+  .levels button[data-level="2"].active{background:linear-gradient(145deg,#38bdf8,#6366f1);color:#071c2b}
+  .level-desc{font-size:12px;color:var(--muted);min-width:150px}
+  /* ---------- Layout ---------- */
+  .layout{
+    display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:16px;
+    padding:16px;flex:1;min-height:0;
+  }
+  .stage,.panel{
+    background:linear-gradient(160deg,var(--card),var(--bg2));
+    border:1px solid var(--line);border-radius:16px;
+    box-shadow:0 18px 50px rgba(0,0,0,.28);
+    min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  }
+  .stage-bar{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;
+  }
+  .stage-title{font-size:13px;font-weight:700;letter-spacing:.4px}
+  .stage-hint{font-size:12px;color:var(--muted)}
+  #atlas{width:100%;height:100%;flex:1;display:block;touch-action:none}
+/* ---------- SVG ---------- */
+  .body-lines{fill:none;stroke:#8293a2;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+  .body-silhouette>path{fill-opacity:.16}
+  .tube{fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .flat{fill:none;stroke-linecap:butt}
+  .organ{cursor:pointer;outline:none;transition:opacity .35s ease,filter .2s ease}
+  .organ:hover,.organ:focus-visible{filter:brightness(1.08) drop-shadow(0 0 7px var(--c))}
+  .organ.active{filter:drop-shadow(0 0 5px var(--c))}
+  #atlas.zoomed .organ:not(.active){opacity:.45}
+  #atlas.zoomed .organ:not(.active):hover{opacity:.85}
+  /* Beschriftung der Übersicht */
+  .olabels{transition:opacity .3s ease}
+  #atlas.zoomed .olabels{opacity:0;pointer-events:none}
+  .olabel{cursor:pointer}
+  .olabel line{stroke:#8ea3b6;stroke-width:1.6}
+  .olabel circle{fill:#e6edf3}
+  .olabel text{fill:#e6edf3;font-size:24px;font-weight:600}
+  .olabel:hover text{fill:var(--accent)}
+  .olabel:hover line{stroke:var(--accent)}
+  /* Detailebenen (erscheinen beim Hineinzoomen) */
+  .detail{opacity:0;pointer-events:none;transition:opacity .3s ease;font-size:var(--fs)}
+  .detail.show{opacity:1;transition:opacity .5s ease .25s}
+  .detail text{
+    fill:#fff;font-weight:700;paint-order:stroke;
+    stroke:rgba(8,16,24,.88);stroke-width:calc(var(--fs)*.3);stroke-linejoin:round;
+  }
+  .detail text.on{fill:#3d240d;stroke:rgba(255,236,205,.78);stroke-width:calc(var(--fs)*.22)}
+  .detail .sub{font-weight:500;font-style:italic;fill:#cfe3f5;font-size:.85em}
+  .detail .ll{stroke:#fff;stroke-width:calc(var(--fs)*.1);opacity:.85}
+  .gland{fill:#f6d36b;stroke:#9b7416;stroke-width:1}
+  .duct{fill:none;stroke:#9b7416;stroke-width:1.3;stroke-linecap:round}
+  .bile{fill:none;stroke:#4f7a1f;stroke-linecap:round;stroke-linejoin:round}
+  body[data-level="1"] .lv2,body[data-level="1"] .lv3,body[data-level="2"] .lv3{display:none}
+    /* ---------- Panel ---------- */
+  .panel-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:14px 18px;border-bottom:1px solid var(--line);
+  }
+  .crumb{font-size:12px;color:var(--muted)}
+  .crumb b{color:var(--text);font-weight:700}
+  .crumb span{color:var(--accent);margin:0 6px}
+  .back{
+    border:1px solid var(--line);background:#0e1b27;color:var(--text);
+    padding:7px 12px;border-radius:9px;font-size:12px;font-weight:600;cursor:pointer;
+  }
+  .back:hover{border-color:var(--accent);color:var(--accent)}
+  .panel-body{padding:6px 18px 26px;overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#2f465b transparent}
+  .panel-body::-webkit-scrollbar{width:8px}
+  .panel-body::-webkit-scrollbar-thumb{background:#2f465b;border-radius:8px}
+  .welcome{padding:30px 22px;color:var(--muted);line-height:1.7}
+  .welcome h2{color:var(--text);margin:0 0 10px;font-size:22px}
+  .welcome .sources{font-size:11px;opacity:.7;margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  .welcome .sources a{color:#a5d9ee;text-underline-offset:2px}
+  .welcome .badge{
+    display:inline-block;margin-top:12px;padding:7px 12px;border-radius:9px;
+    background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.35);
+    color:var(--accent);font-size:12px;font-weight:700;
+  }
+  h2.organ-title{margin:18px 0 4px;font-size:25px;line-height:1.2}
+  p.subtitle{margin:0 0 6px;color:var(--accent2);font-size:13px}
+  .sect{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);animation:fade .28s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+  .sect-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .sect h3{margin:0;font-size:15px;color:var(--text)}
+  .tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;padding:3px 8px;border-radius:20px;white-space:nowrap}
+  .tag.l1{background:rgba(52,211,153,.12);color:#6ee7b7}
+  .tag.l2{background:rgba(56,189,248,.12);color:#7dd3fc}
+  .tag.l3{background:rgba(244,114,182,.12);color:#f9a8d4}
+  .sect p,.sect li{font-size:13.5px;line-height:1.65;color:#cbd8e4;margin:9px 0}
+  .sect b{color:#fff}
+  .sect i{color:#9fe6cf;font-style:normal}
+  .sect ul{margin:8px 0;padding-left:20px}
+  .sect li{margin:6px 0}
+  .sect li::marker{color:var(--accent)}
+  .note{font-size:12px!important;color:var(--muted)!important;border-left:3px solid var(--accent2);padding-left:11px}
+  .table-wrap{overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px}
+  table{border-collapse:collapse;width:100%;font-size:12px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+  th{background:#0f1d29;color:var(--accent2);font-size:11px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+  tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:rgba(255,255,255,.025)}
+  td:first-child{color:#fff;font-weight:600}
+  @media (max-width:980px){
+    body{overflow:auto}
+    .layout{grid-template-columns:1fr;height:auto}
+    .stage{height:62vh;min-height:420px}
+    .panel{max-height:none}
+    .brand p{display:none}
+    .level-desc{display:none}
+  }
+  @media (max-width:560px){
+    .levels button{padding:7px 9px;font-size:11px}
+    .brand h1{font-size:15px}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">✦</div>
+    <div>
+      <h1>Verdauung interaktiv</h1>
+      <p>Interaktiver Atlas des menschlichen Verdauungstrakts</p>
+    </div>
+  </div>
+  <div class="level-control" role="group" aria-label="Wissenslevel">
+    <span class="level-label">Wissenslevel</span>
+    <div class="levels">
+      <button type="button" data-level="1" class="active" aria-pressed="true">Grundlagen</button>
+      <button type="button" data-level="2" aria-pressed="false">Fortgeschritten</button>
+      <button type="button" data-level="3" aria-pressed="false">Experte</button>
+    </div>
+    <span class="level-desc" id="levelDesc">Kurz &amp; verständlich</span>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="Anatomische Übersicht">
+    <div class="stage-bar">
+      <span class="stage-title">Anatomische Übersicht</span>
+      <span class="stage-hint" id="stageHint">Rumpf von vorne · Kopf im seitlichen Schnitt</span>
+    </div>
+
+<svg id="atlas" viewBox="-80 0 1120 1170" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Zeichnung des menschlichen Verdauungstrakts mit klickbaren Organen">
+      <defs>
+        <linearGradient id="gSkin" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#152330"/><stop offset=".5" stop-color="#243442"/><stop offset="1" stop-color="#152330"/>
+        </linearGradient>
+        <radialGradient id="gLiver" cx=".38" cy=".32" r=".85">
+          <stop offset="0" stop-color="#cc5a3d"/><stop offset="1" stop-color="#8a2d20"/>
+        </radialGradient>
+        <radialGradient id="gStomach" cx=".45" cy=".38" r=".8">
+          <stop offset="0" stop-color="#fcdcd3"/><stop offset="1" stop-color="#e39791"/>
+        </radialGradient>
+        <linearGradient id="gPanc" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#f9e6a0"/><stop offset="1" stop-color="#dcb24a"/>
+        </linearGradient>
+        <radialGradient id="gGall" cx=".4" cy=".35" r=".8">
+          <stop offset="0" stop-color="#abcd60"/><stop offset="1" stop-color="#5a8326"/>
+        </radialGradient>
+        <clipPath id="lensClip"><circle cx="628" cy="925" r="38"/></clipPath>
+
+        <path id="pEso" d="M 462 244 C 464 330, 468 430, 476 500 C 480 525, 492 540, 503 552"/>
+        <path id="pDuo" d="M 462 678 C 440 672, 418 676, 414 698 C 410 722, 410 742, 412 758 C 416 780, 438 788, 460 786 C 486 784, 505 778, 512 754"/>
+        <path id="pJej" d="M 512 754 C 525 778, 546 802, 546 829 C 546 850, 535 859, 514 855 C 487 849, 468 844, 446 852 C 427 859, 409 864, 390 856 C 373 849, 360 858, 363 870 C 366 883, 385 883, 402 881 C 431 876, 449 870, 473 878 C 495 885, 514 880, 533 878 C 548 877, 555 886, 550 895 C 545 905, 526 905, 511 902 C 482 896, 466 893, 443 899 C 419 905, 400 909, 382 901 C 370 895, 358 900, 357 911 C 356 919, 364 926, 378 927"/>
+        <path id="pIle" d="M 378 927 C 400 930, 420 917, 445 919 C 468 921, 483 929, 505 925 C 525 922, 543 920, 549 931 C 555 943, 545 950, 529 949 C 507 947, 488 943, 470 946 C 444 950, 422 958, 399 950 C 382 944, 367 944, 362 955 C 355 971, 374 979, 393 976 C 420 972, 440 968, 462 974 C 485 980, 507 976, 528 974 C 542 973, 550 979, 546 988 C 540 998, 523 998, 508 994 C 481 987, 459 993, 436 998 C 411 1003, 390 1002, 371 993 C 352 985, 342 977, 322 970"/>
+        <path id="pColon" d="M 310 1006 L 310 852 C 310 824, 322 812, 350 816 C 420 834, 500 838, 560 818 C 585 810, 600 818, 600 846 L 600 975 C 600 1010, 580 1038, 548 1040 C 518 1042, 508 1018, 484 1020 C 462 1022, 455 1040, 455 1058"/>
+        <path id="pTaenia" d="M 310 1000 L 310 856 C 310 832, 326 824, 352 828 C 420 844, 500 848, 558 830 C 582 822, 594 830, 594 850 L 594 972 C 594 1002, 576 1026, 546 1028"/>
+        <path id="pVillus" d="M -6 949 L -6 912 A 6 6 0 0 1 6 912 L 6 949 Z"/>
+
+
+      </defs>
+
+      <!-- Anatomischer Rumpf, von vorne; Kopf als seitlicher Schnitt. -->
+      <g class="body-silhouette" pointer-events="none" aria-hidden="true">
+        <!-- Außen- und Innenkonturen der bis zum Bildrand angeschnittenen Arme. -->
+        <path d="M 321 361 C 282 370 258 395 249 430 C 239 468 236 521 229 570 L 211 709 C 205 759 199 806 194 854 C 189 905 188 961 189 1014 L 192 1169 M 293 460 C 286 499 278 543 273 587 C 268 634 262 680 254 723 C 246 771 239 819 235 867 C 230 921 229 973 231 1020 L 236 1169 M 611 361 C 650 370 674 395 683 430 C 693 468 696 521 703 570 L 721 709 C 727 759 733 806 738 854 C 743 905 744 961 743 1014 L 740 1169 M 639 460 C 646 499 654 543 659 587 C 664 634 670 680 678 723 C 686 771 693 819 697 867 C 702 921 703 973 701 1020 L 696 1169" fill="none" stroke="#7890a2" stroke-width="2" stroke-linecap="round"/>
+        <!-- Kopfprofil und Brust-/Bauchwand als eigene, zusammenhängende Körperfläche. -->
+        <path fill="#344b5b" fill-opacity=".26" stroke="#8aa1af" stroke-width="2" stroke-linejoin="round"
+          d="M 427 326 C 428 300 429 278 426 256 C 411 254 395 248 385 238 C 379 232 374 225 375 219 C 376 214 380 210 384 206 L 376 201 C 371 198 371 192 376 188 L 384 184 L 376 178 C 371 175 370 169 375 164 C 379 159 374 155 368 151 C 363 147 366 142 370 137 C 375 129 376 119 379 109 C 387 64 418 39 458 39 C 501 39 530 69 535 110 C 539 145 529 177 511 209 C 510 238 508 281 510 326 C 527 337 554 342 585 350 C 628 361 654 385 661 418 C 669 454 657 488 649 524 C 638 572 632 622 636 670 C 640 724 657 778 655 831 C 654 876 660 920 654 964 C 650 1000 631 1028 602 1050 C 575 1070 542 1080 513 1097 C 492 1109 478 1124 470 1148 L 462 1148 C 454 1124 440 1109 419 1097 C 390 1080 357 1070 330 1050 C 301 1028 282 1000 278 964 C 272 920 278 876 277 831 C 275 778 292 724 296 670 C 300 622 294 572 283 524 C 275 488 263 454 271 418 C 278 385 304 361 347 350 C 378 342 410 337 427 326 Z"/>
+        <!-- Konturen der Halsmuskeln, Schlüsselbeine und Rippenbögen. -->
+        <g fill="none" stroke="#8aa1af" stroke-width="1.7" stroke-linecap="round" opacity=".6">
+          <path d="M 428 291 C 435 315 445 334 458 348 M 509 288 C 502 313 492 335 474 348"/>
+          <path d="M 458 355 C 433 354 403 351 374 357 C 359 360 346 366 333 374 M 474 355 C 499 354 529 351 558 357 C 573 360 586 366 599 374"/>
+          <path d="M 295 474 C 310 510 342 529 376 535 M 637 474 C 622 510 590 529 556 535" opacity=".5"/>
+          <path d="M 488 118 C 499 112 507 121 505 133 C 503 145 493 151 488 145 M 493 126 C 498 128 498 136 494 140"/>
+          <path d="M 380 115 Q 388 110 396 114 M 377 104 Q 388 99 398 103 M 381 239 C 403 247 425 240 443 227"/>
+        </g>
+      </g>
+
+      <!-- ================= Organe (von hinten nach vorn) ================= -->
+
+      <!-- Speiseröhre -->
+      <g class="organ hot" data-id="speiseröhre" style="--c:#c084fc" tabindex="0" role="button" aria-label="Speiseröhre – Details anzeigen">
+        <use href="#pEso" class="tube" stroke="#a5604a" stroke-width="17"/>
+        <use href="#pEso" class="tube" stroke="#eab59d" stroke-width="13"/>
+        <use href="#pEso" class="tube" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>
+        <path d="M 457 247 C 463 244, 469 244, 474 247" fill="none" stroke="#8a4a34" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M 493 549 C 499 547, 505 544, 509 540" fill="none" stroke="#8a4a34" stroke-width="3.5" stroke-linecap="round"/>
+      </g>
+
+      <!-- Bauchspeicheldrüse -->
+      <g class="organ hot" data-id="bauchspeicheldrüse" style="--c:#facc15" tabindex="0" role="button" aria-label="Bauchspeicheldrüse – Details anzeigen">
+        <path fill="url(#gPanc)" stroke="#a8842a" stroke-width="1.8" stroke-linejoin="round"
+          d="M 433 709 C 426 715, 423 729, 426 742 C 428 755, 437 763, 450 764 C 461 765, 469 759, 474 748 C 498 748, 525 743, 549 736 C 576 728, 600 717, 612 708 C 620 702, 616 696, 607 698 C 588 704, 567 711, 544 715 C 521 719, 498 719, 479 713 C 464 707, 443 701, 433 709 Z"/>
+        <path fill="#e8c65a" stroke="#a8842a" stroke-width="1.4" d="M 446 758 C 446 770, 456 776, 466 772 C 470 766, 466 758, 460 754 Z"/>
+        <path fill="none" stroke="#c2932f" stroke-width="1" stroke-linecap="round"
+          d="M 444 711 q 6 5 12 0 M 482 720 q 7 5 14 0 M 516 721 q 7 5 14 -1 M 550 717 q 7 4 14 -2 M 582 709 q 6 4 12 -2 M 438 744 q 6 5 12 0 M 500 737 q 7 4 14 0 M 548 733 q 7 3 14 -2"/>
+        <path fill="none" stroke="#b48a24" stroke-width="1" stroke-dasharray="2 2" d="M 480 748 C 492 744, 500 738, 510 734"/>
+      </g>
+
+      <!-- Zwölffingerdarm -->
+      <g class="organ hot" data-id="zwölffingerdarm" style="--c:#38bdf8" tabindex="0" role="button" aria-label="Zwölffingerdarm – Details anzeigen">
+        <use href="#pDuo" class="tube" stroke="#a5604a" stroke-width="24"/>
+        <use href="#pDuo" class="tube" stroke="#f0b9a6" stroke-width="20"/>
+        <use href="#pDuo" class="tube" stroke="#fff" stroke-opacity=".28" stroke-width="5"/>
+        <path class="flat" fill="none" stroke="#d98a88" stroke-width="1" stroke-dasharray="1 4" d="M 414 704 L 412 752 M 412 766 L 464 782"/>
+      </g>
+
+      <!-- Magen -->
+      <g class="organ hot" data-id="magen" style="--c:#fb7185" tabindex="0" role="button" aria-label="Magen – Details anzeigen">
+        <path fill="url(#gStomach)" stroke="#b25f5f" stroke-width="2.2" stroke-linejoin="round"
+          d="M 504 552 C 502 536, 514 522, 532 520 C 566 516, 596 530, 608 556 C 632 590, 628 656, 594 690 C 566 718, 518 716, 484 702 C 470 696, 460 692, 458 686 L 458 670 C 462 664, 468 664, 474 666 C 492 670, 510 658, 514 632 C 520 602, 510 578, 500 562 C 494 552, 498 550, 504 552 Z"/>
+        <path fill="none" stroke="#d98a88" stroke-width="1.4" stroke-linecap="round" opacity=".8"
+          d="M 538 562 C 562 548, 585 562, 592 595 C 598 630, 588 655, 568 670 C 545 686, 515 686, 488 676"/>
+        <path fill="none" stroke="#c46f70" stroke-width="1" stroke-linecap="round" opacity=".65"
+          d="M 506 558 C 512 590, 516 624, 516 656"/>
+        <path fill="#f0cfc9" stroke="#b25f5f" stroke-width="1.2"
+          d="M 458 670 C 466 668, 474 670, 478 676 L 476 688 C 470 692, 462 690, 458 686 Z"/>
+      </g>
+
+      <!-- Dünndarm -->
+      <g class="organ hot" data-id="dünndarm" style="--c:#34d399" tabindex="0" role="button" aria-label="Dünndarm – Details anzeigen">
+        <path fill="#f7e0d6" fill-opacity=".28" stroke="#b98a86" stroke-width=".8"
+          d="M 512 752 C 560 766, 584 792, 590 830 C 596 878, 584 936, 556 976 L 502 984 C 532 944, 540 884, 520 818 Z"/>
+        <use href="#pJej" class="tube" stroke="#b9566e" stroke-width="24"/>
+        <use href="#pJej" class="tube" stroke="#f9c9d3" stroke-width="20"/>
+        <use href="#pIle" class="tube" stroke="#a84961" stroke-width="22"/>
+        <use href="#pIle" class="tube" stroke="#f3b8c5" stroke-width="18"/>
+        <use href="#pJej" class="tube" stroke="#fff" stroke-opacity=".35" stroke-width="5"/>
+        <use href="#pIle" class="tube" stroke="#fff" stroke-opacity=".28" stroke-width="4"/>
+      </g>
+
+      <!-- Dickdarm mit Blinddarm, Wurmfortsatz, Mastdarm und After -->
+      <g class="organ hot" data-id="dickdarm" style="--c:#f472b6" tabindex="0" role="button" aria-label="Dickdarm – Details anzeigen">
+        <!-- Das Ileum mündet seitlich in den sackförmigen Blinddarm; der Wurmfortsatz entspringt unterhalb davon. -->
+        <path d="M 290 976 C 285 989 286 1013 292 1024 C 298 1036 316 1039 326 1029 C 334 1020 332 1004 329 991 L 327 976 Z" fill="#ddab6c" stroke="#93602c" stroke-width="3"/>
+        <path class="tube" stroke="#93602c" stroke-width="9" d="M 319 1029 C 334 1038, 326 1051, 341 1058"/>
+        <path class="tube" stroke="#ddab6c" stroke-width="5.5" d="M 319 1029 C 334 1038, 326 1051, 341 1058"/>
+        <path class="tube" stroke="#93602c" stroke-width="16" d="M 455 1104 L 455 1126"/>
+        <path class="tube" stroke="#d99a8a" stroke-width="12" d="M 455 1104 L 455 1126"/>
+        <path class="tube" stroke="#93602c" stroke-width="30" d="M 455 1060 L 455 1104"/>
+        <path class="tube" stroke="#e6bd8a" stroke-width="26" d="M 455 1060 L 455 1104"/>
+        <use href="#pColon" class="tube" stroke="#93602c" stroke-width="46" stroke-dasharray="0.1 29.9"/>
+        <use href="#pColon" class="tube" stroke="#ddab6c" stroke-width="42" stroke-dasharray="0.1 29.9"/>
+        <use href="#pColon" class="tube" stroke="#ddab6c" stroke-width="34"/>
+        <use href="#pColon" class="flat" stroke="#8a5524" stroke-opacity=".5" stroke-width="33" stroke-dasharray="1.4 28.6" stroke-dashoffset="-14.3"/>
+        <use href="#pColon" class="tube" stroke="#fff" stroke-opacity=".16" stroke-width="12"/>
+        <use href="#pTaenia" class="flat" fill="none" stroke="#f8dcaf" stroke-opacity=".85" stroke-width="2"/>
+        <g fill="#f4d7a4" stroke="#a46f3a" stroke-width=".6" opacity=".9">
+          <ellipse cx="378" cy="816" rx="6" ry="3"/><ellipse cx="420" cy="826" rx="6" ry="3"/>
+          <ellipse cx="462" cy="830" rx="6" ry="3"/><ellipse cx="504" cy="828" rx="6" ry="3"/>
+          <ellipse cx="548" cy="820" rx="6" ry="3"/><ellipse cx="304" cy="884" rx="5" ry="6"/>
+          <ellipse cx="304" cy="944" rx="5" ry="6"/><ellipse cx="604" cy="902" rx="6" ry="4"/>
+          <ellipse cx="604" cy="950" rx="6" ry="4"/>
+        </g>
+      </g>
+
+      <!-- Leber und Gallenblase -->
+      <g class="organ hot" data-id="leber-galle" style="--c:#fb923c" tabindex="0" role="button" aria-label="Leber und Galle – Details anzeigen">
+        <path fill="url(#gLiver)" stroke="#6e2318" stroke-width="2" stroke-linejoin="round"
+          d="M 292 590 C 290 548, 326 522, 386 520 C 406 519, 424 522, 434 530 L 434 642 C 424 656, 386 668, 340 666 C 308 664, 292 640, 292 590 Z"/>
+        <path fill="url(#gLiver)" stroke="#6e2318" stroke-width="2" stroke-linejoin="round"
+          d="M 434 530 C 452 522, 476 526, 490 542 C 498 554, 494 566, 482 574 C 464 584, 448 606, 434 628 Z"/>
+        <path fill="none" stroke="#ffd9c7" stroke-opacity=".55" stroke-width="2.4" d="M 434 524 C 432 556, 432 596, 434 638"/>
+        <path fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="6" stroke-linecap="round" d="M 312 562 C 330 540, 370 533, 412 535"/>
+        <ellipse cx="373" cy="654" rx="10" ry="18" transform="rotate(24 373 654)" fill="url(#gGall)" stroke="#456b1c" stroke-width="1.6"/>
+      </g>
+
+      <!-- Mund und Rachen -->
+      <g class="organ hot" data-id="mund" style="--c:#fbbf24" tabindex="0" role="button" aria-label="Mund und Speichel – Details anzeigen">
+        <path fill="#a85454" stroke="#7e3e3d" stroke-width="1.4" stroke-linejoin="round"
+          d="M 377 182 C 388 166, 428 160, 452 170 C 463 177, 467 194, 467 214 L 469 248 L 454 248 C 452 228, 449 212, 439 206 C 419 203, 394 202, 383 191 Z"/>
+        <path fill="#c9767c" d="M 389 188 C 399 177, 427 175, 442 184 C 447 189, 446 197, 440 200 C 420 197, 400 196, 389 188 Z"/>
+        <path fill="#ef9aa5" stroke="#b55a68" stroke-width="1" stroke-linejoin="round"
+          d="M 390 197 C 400 189, 428 187, 442 194 C 448 199, 447 207, 440 210 C 420 207, 400 205, 390 197 Z"/>
+        <path fill="none" stroke="#f2d7c6" stroke-width="1.2" stroke-linecap="round" d="M 391 186 C 404 178, 428 177, 441 185"/>
+        <path fill="none" stroke="#8f4a48" stroke-width="1.2" stroke-linecap="round" d="M 452 181 C 458 192, 459 205, 457 216"/>
+        <!-- Seitliche Ansicht einer Zahnreihe: vorne Schneide- und Eckzähne, hinten breitere Backenzähne. -->
+        <g fill="#fffdf5" stroke="#a89b8e" stroke-width=".55" stroke-linejoin="round">
+          <path d="M 389 184 Q 391 183 393 184 L 393 190 Q 391 191 389 189 Z"/>
+          <path d="M 394 183 Q 396 182 398 183 L 398 189 Q 396 190 394 189 Z"/>
+          <path d="M 399 182 L 403 182 L 403 188 L 401 191 L 399 188 Z"/>
+          <path d="M 405 181 L 410 181 L 410 187 L 408 189 L 406 187 Z"/>
+          <path d="M 412 181 L 417 181 L 417 187 L 415 189 L 413 187 Z"/>
+          <path d="M 419 182 L 426 182 L 426 188 L 424 190 L 422 188 L 420 189 Z"/>
+          <path d="M 428 183 L 435 185 L 435 190 L 433 192 L 431 190 L 429 191 Z"/>
+          <path d="M 389 205 Q 391 204 393 205 L 393 210 Q 391 211 389 210 Z"/>
+          <path d="M 394 205 L 398 205 L 398 211 L 394 210 Z"/>
+          <path d="M 399 204 L 401 202 L 403 205 L 403 211 L 399 211 Z"/>
+          <path d="M 405 204 L 407 202 L 409 204 L 410 204 L 410 211 L 405 211 Z"/>
+          <path d="M 412 205 L 414 203 L 416 205 L 417 204 L 417 212 L 412 212 Z"/>
+          <path d="M 419 206 L 421 204 L 423 206 L 425 205 L 426 206 L 426 213 L 419 212 Z"/>
+          <path d="M 428 207 L 430 205 L 432 207 L 434 206 L 435 208 L 435 214 L 428 213 Z"/>
+        </g>
+      </g>
+
+      <!-- ================= Detailebenen ================= -->
+
+      <!-- Mund: Mundhöhle, Gaumen, Zähne, Speicheldrüsen -->
+      <g class="detail" data-for="mund" style="--fs:5px">
+        <path d="M 446 171 C 452 176, 455 182, 452 189" fill="none" stroke="#e8a09a" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M 452 232 C 455 224, 459 220, 462 216" fill="none" stroke="#f3c9b5" stroke-width="2" stroke-linecap="round"/>
+        <path fill="none" stroke="#f6d7c9" stroke-width="1" stroke-dasharray="1.5 2" d="M 452 189 C 456 198, 457 208, 456 216"/>
+        <ellipse cx="458" cy="216" rx="3.6" ry="6" fill="#c98b9c" stroke="#9b5d70" stroke-width=".7"/>
+        <g fill="#f6d36b" stroke="#9b7416" stroke-width=".4">
+          <circle cx="400" cy="182" r="1"/><circle cx="408" cy="180.5" r="1"/><circle cx="416" cy="179.5" r="1"/>
+          <circle cx="424" cy="180" r="1"/><circle cx="432" cy="182" r="1"/>
+        </g>
+        <g fill="#c2475a">
+          <circle cx="398" cy="201" r=".8"/><circle cx="406" cy="199.6" r=".8"/><circle cx="414" cy="198.6" r=".8"/>
+          <circle cx="422" cy="198.6" r=".8"/><circle cx="430" cy="200" r=".8"/><circle cx="437" cy="202.6" r=".8"/>
+        </g>
+        <path class="gland" d="M 470 150 C 482 146, 492 156, 490 172 C 490 190, 482 204, 474 206 C 466 204, 462 190, 464 176 C 462 164, 464 154, 470 150 Z"/>
+        <path class="duct" d="M 465 172 C 450 166, 438 178, 433 188"/>
+        <circle cx="433" cy="188" r="1.4" fill="#9b7416"/>
+        <ellipse class="gland" cx="432" cy="228" rx="11" ry="7" transform="rotate(18 432 228)"/>
+        <path class="duct" d="M 423 224 C 412 218, 401 208, 396 203"/>
+        <circle cx="396" cy="203" r="1.2" fill="#9b7416"/>
+        <ellipse class="gland" cx="410" cy="208" rx="9" ry="3.6" transform="rotate(10 410 208)"/>
+        <path class="duct" stroke-width=".8" d="M 404 205 L 403 201 M 410 205.5 L 409.5 202 M 416 206.5 L 416 203"/>
+
+        <line class="ll lv2" x1="352" y1="174" x2="394" y2="180"/>
+        <text class="lv2" x="350" y="176" text-anchor="end">Hartgaumen</text>
+        <line class="ll lv2" x1="354" y1="196" x2="402" y2="199"/>
+        <text class="lv2" x="352" y="198" text-anchor="end">Geschmacksknospen</text>
+        <line class="ll" x1="366" y1="212" x2="394" y2="204"/>
+        <text x="364" y="214" text-anchor="end">Zunge</text>
+        <line class="ll lv2" x1="370" y1="226" x2="411" y2="215"/>
+        <text class="lv2" x="368" y="228" text-anchor="end">Wharton-Gang</text>
+        <text class="lv3" x="352" y="242" text-anchor="end">Kleine Drüsen</text>
+        <line class="ll lv3" x1="356" y1="240" x2="400" y2="181"/>
+
+        <line class="ll" x1="548" y1="168" x2="489" y2="174"/>
+        <text x="551" y="169">Ohrspeicheldrüse<tspan class="sub lv2" x="551" dy="1.2em">Glandula parotidea</tspan></text>
+        <line class="ll lv2" x1="548" y1="198" x2="457" y2="208"/>
+        <text class="lv2" x="551" y="199">Weichgaumen / Zäpfchen</text>
+        <text class="lv3" x="551" y="216">Gaumenmandel<tspan class="sub lv3" x="551" dy="1.2em">Tonsilla palatina</tspan></text>
+        <line class="ll" x1="548" y1="234" x2="443" y2="230"/>
+        <text x="551" y="236">Unterkieferdrüse<tspan class="sub lv2" x="551" dy="1.2em">Gl. submandibularis</tspan></text>
+        <text class="lv2" x="441" y="160" text-anchor="middle">Stenon-Gang</text>
+        <line class="ll" x1="398" y1="270" x2="408" y2="211"/>
+        <text x="420" y="276" text-anchor="end">Unterzungendrüse<tspan class="sub lv2" x="420" dy="1.2em">Gl. sublingualis</tspan></text>
+      </g>
+
+      <!-- Speiseröhre: Sphinkter, Peristaltik, Zwerchfellhiatus -->
+      <g class="detail" data-for="speiseröhre" style="--fs:6.6px">
+        <path d="M 272 548 C 330 508, 420 500, 468 520 C 520 500, 600 506, 658 546" fill="none" stroke="#b5745a" stroke-width="2" stroke-dasharray="7 5"/>
+        <ellipse cx="467" cy="380" rx="10.5" ry="17" fill="#e3a888" stroke="#a5604a" stroke-width="1.6"/>
+        <ellipse cx="467" cy="381" rx="6" ry="11" fill="#8a5a3a" opacity=".6"/>
+        <path d="M 458.5 359 Q 466 365 473.5 359" fill="none" stroke="#7a3f2c" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M 455 256 L 470 256" stroke="#7a3f2c" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M 492 552 L 504 541" stroke="#7a3f2c" stroke-width="3.5" stroke-linecap="round"/>
+        <path d="M 488 326 L 488 352 M 483 346 L 488 353 L 493 346 M 490 402 L 490 428 M 485 422 L 490 429 L 495 422" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path class="lv3" fill="none" stroke="#f3ded4" stroke-width=".9" stroke-dasharray="2 3"
+          d="M 460 268 C 466 300, 470 340, 474 376 M 476 400 C 480 440, 484 480, 492 520"/>
+
+        <line class="ll lv2" x1="500" y1="256" x2="474" y2="256"/>
+        <text class="lv2" x="503" y="258.5">Oberer Schließmuskel</text>
+        <text class="lv3" x="503" y="284">Hals-/Brustteil</text>
+        <text x="503" y="300.5">Speiseröhre, ca. 25 cm</text>
+        <text x="498" y="342">Peristaltik (Muskelwelle)</text>
+        <text class="lv3" x="503" y="425">Brustteil</text>
+        <text x="503" y="383.5">Nahrungsbissen</text>
+        <text class="lv2" x="392" y="496" text-anchor="middle">Zwerchfell (Hiatus T10)</text>
+        <text class="lv3" x="503" y="510">Bauchteil</text>
+        <line class="ll lv2" x1="520" y1="499" x2="501" y2="543"/>
+        <text class="lv2" x="522" y="496">Unterer Schließmuskel</text>
+      </g>
+
+      <!-- Magen: Abschnitte, Schleimhautfalten, Gefäße -->
+      <g class="detail" data-for="magen" style="--fs:4.6px">
+        <g fill="none" stroke="#c9777a" stroke-width="1.1" stroke-linecap="round" opacity=".85">
+          <path d="M 535 548 C 565 532, 598 550, 606 590 C 612 635, 600 665, 578 682 C 550 700, 510 698, 478 686"/>
+          <path d="M 536 580 C 555 568, 572 580, 578 602 C 582 630, 574 648, 556 660 C 540 670, 520 672, 500 668"/>
+          <path d="M 540 598 C 552 592, 562 600, 564 614 C 566 630, 558 642, 546 648"/>
+          <path d="M 570 570 C 584 582, 590 598, 590 616 C 590 636, 582 652, 570 662"/>
+        </g>
+        <path d="M 459 667 L 459 695" stroke="#8f3f45" stroke-width="3.2" stroke-linecap="round"/>
+        <path class="lv3" fill="none" stroke="#9b3f52" stroke-width="1.5" stroke-dasharray="3 2" d="M 506 558 C 512 590, 516 624, 516 656"/>
+        <path class="lv3" fill="none" stroke="#b0433d" stroke-width="1.6" opacity=".75" d="M 502 548 C 536 524, 578 530, 602 556"/>
+        <path class="lv3" fill="none" stroke="#b0433d" stroke-width="1.4" opacity=".6" d="M 484 702 C 520 720, 566 720, 596 694"/>
+
+        <line class="ll" x1="512" y1="511" x2="505" y2="549"/>
+        <text x="508" y="508">Mageneingang<tspan class="sub lv2"> Kardia</tspan></text>
+        <text class="lv3" x="500" y="530" text-anchor="end">Cardia-Notch</text>
+        <line class="ll" x1="620" y1="523" x2="588" y2="540"/>
+        <text x="622" y="524">Magengrund<tspan class="sub lv2" x="622" dy="1.2em">Fundus</tspan></text>
+        <line class="ll" x1="634" y1="605" x2="610" y2="607"/>
+        <text x="636" y="606">Magenkörper<tspan class="sub lv2" x="636" dy="1.2em">Korpus</tspan></text>
+        <line class="ll lv2" x1="620" y1="675" x2="603" y2="676"/>
+        <text class="lv2" x="622" y="677">Große Kurvatur</text>
+        <text class="lv2" x="512" y="638" text-anchor="end">Kleine Kurvatur</text>
+        <text class="lv3" x="500" y="600" text-anchor="end">Magenkanal</text>
+        <text x="556" y="634" text-anchor="middle">Magenfalten<tspan class="sub lv3" x="556" dy="1.2em">Rugae</tspan></text>
+        <text class="lv3" x="556" y="594" text-anchor="middle">pH 1,5–2,5</text>
+        <text class="lv2" x="524" y="697" text-anchor="middle">Antrum</text>
+        <line class="ll" x1="447" y1="657" x2="457" y2="667"/>
+        <text x="452" y="654" text-anchor="end">Pförtner<tspan class="sub lv2"> Pylorus</tspan></text>
+        <text class="lv3" x="520" y="726" text-anchor="middle">3 Muskelschichten: schräg – zirkulär – längs</text>
+      </g>
+
+      <!-- Leber und Galle: Lappen, Bänder, Porta hepatis, Gangsystem -->
+      <g class="detail" data-for="leber-galle" style="--fs:4.8px">
+        <g class="bile" stroke-width="2.2">
+          <path d="M 378 598 C 392 610, 404 618, 414 630"/>
+          <path d="M 450 592 C 438 606, 426 618, 414 630"/>
+          <path d="M 414 630 L 418 652"/>
+          <path d="M 382 638 C 394 638, 406 646, 418 652"/>
+          <path d="M 418 652 C 432 666, 436 692, 432 716 C 430 728, 428 734, 425 738"/>
+        </g>
+        <g class="bile" stroke="#b5dc6a" stroke-width=".8">
+          <path d="M 378 598 C 392 610, 404 618, 414 630"/>
+          <path d="M 450 592 C 438 606, 426 618, 414 630"/>
+          <path d="M 414 630 L 418 652"/>
+          <path d="M 382 638 C 394 638, 406 646, 418 652"/>
+          <path d="M 418 652 C 432 666, 436 692, 432 716 C 430 728, 428 734, 425 738"/>
+        </g>
+        <circle cx="425" cy="738" r="2.2" fill="#fff3d6" stroke="#7a4a2a" stroke-width=".7"/>
+
+        <text x="352" y="578" text-anchor="middle">Rechter Leberlappen<tspan class="sub lv3" x="352" dy="1.2em">Lobus dexter</tspan></text>
+        <text x="463" y="556" text-anchor="middle">Linker Leberlappen<tspan class="sub lv3" x="463" dy="1.2em">Lobus sinister</tspan></text>
+        <line class="ll lv2" x1="434" y1="515" x2="434" y2="526"/>
+        <text class="lv2" x="434" y="512" text-anchor="middle">Sichelband<tspan class="sub lv3" x="434" dy="1.2em">Lig. falciforme</tspan></text>
+        <line class="ll lv2" x1="352" y1="689" x2="367" y2="671"/>
+        <text x="350" y="693" text-anchor="end">Gallenblase<tspan class="sub lv2" x="350" dy="1.2em">Vesica biliaris</tspan></text>
+        <line class="ll lv2" x1="398" y1="710" x2="432" y2="706"/>
+        <text class="lv2" x="396" y="712" text-anchor="end">Hauptgallengang<tspan class="sub lv3" x="396" dy="1.2em">Ductus choledochus</tspan></text>
+        <line class="ll lv3" x1="366" y1="622" x2="392" y2="640"/>
+        <text class="lv3" x="364" y="621" text-anchor="end">Ductus cysticus</text>
+        <text class="lv3" x="475" y="622" text-anchor="middle">Gallenwege eingeblendet</text>
+      </g>
+
+      <!-- Zwölffingerdarm: vier Abschnitte, Papille, Gänge -->
+      <g class="detail" data-for="zwölffingerdarm" style="--fs:3.7px">
+        <use href="#pDuo" class="flat" stroke="#96463c" stroke-opacity=".45" stroke-width="19" stroke-dasharray=".7 5"/>
+        <path class="bile" stroke-width="1.8" d="M 431 686 C 436 704, 432 726, 425 738"/>
+        <path class="duct" stroke-width="1.6" d="M 474 727 C 456 731, 440 736, 425 738"/>
+        <circle cx="425" cy="738" r="2.4" fill="#fff3d6" stroke="#7a4a2a" stroke-width=".7"/>
+
+        <text class="lv2" x="436" y="657" text-anchor="middle">Bulbus (oberer Teil)</text>
+        <line class="ll lv2" x1="400" y1="702" x2="432" y2="703"/>
+        <text class="lv2" x="399" y="703.5" text-anchor="end">Gallengang</text>
+        <text x="399" y="722" text-anchor="end">Absteigender Teil<tspan class="sub lv3" x="399" dy="1.2em">Pars descendens</tspan></text>
+        <line class="ll" x1="400" y1="740" x2="422.5" y2="738.5"/>
+        <text x="399" y="741.5" text-anchor="end">Große Papille</text>
+        <text class="lv2" x="479" y="721" text-anchor="middle">Pankreasgang</text>
+        <text x="452" y="803" text-anchor="middle">Unterer / aufsteigender Teil</text>
+        <line class="ll lv2" x1="515" y1="754" x2="526" y2="771"/>
+        <text class="lv2" x="527" y="778" text-anchor="middle">Jejunum-Übergang</text>
+        <text class="lv3" x="399" y="762" text-anchor="end">Brunner-Drüsen: in der Wand</text>
+      </g>
+
+      <!-- Bauchspeicheldrüse: Gangsystem, Inseln, Anteile -->
+      <g class="detail" data-for="bauchspeicheldrüse" style="--fs:4.8px">
+        <path class="duct" stroke-width="2.2" d="M 606 706 C 560 716, 510 728, 478 728 C 456 730, 440 736, 426 738"/>
+        <path class="duct" stroke="#fff1b8" stroke-width=".7" d="M 606 706 C 560 716, 510 728, 478 728 C 456 730, 440 736, 426 738"/>
+        <path class="duct" stroke-width="1" d="M 580 711 l 3 -6 M 560 716 l -2 7 M 540 720 l 3 -6 M 520 724 l -2 7 M 500 727 l 3 -6 M 482 728 l -2 7 M 462 730 l 4 -7 M 448 734 l -3 8"/>
+        <path class="duct lv3" stroke-width="1.3" stroke-dasharray="3 2" d="M 457 733 C 445 727, 435 722, 426 720"/>
+        <circle cx="425.5" cy="738" r="2.2" fill="#fff3d6" stroke="#7a4a2a" stroke-width=".7"/>
+        <circle class="lv3" cx="426" cy="720" r="1.4" fill="#fff3d6" stroke="#7a4a2a" stroke-width=".6"/>
+        <g class="lv3" fill="#8b5cf6" stroke="#fff" stroke-width=".35">
+          <circle cx="500" cy="736" r="1.7"/><circle cx="541" cy="731" r="1.7"/><circle cx="575" cy="723" r="1.7"/>
+          <circle cx="456" cy="713" r="1.7"/><circle cx="436" cy="722" r="1.7"/><circle cx="598" cy="702" r="1.5"/>
+        </g>
+        <path class="lv3" fill="none" stroke="#c0504d" stroke-width="1.4" opacity=".7" d="M 440 702 C 480 692, 540 692, 606 700"/>
+        <path class="lv3" fill="none" stroke="#7aa7c7" stroke-width="1.6" opacity=".7" d="M 440 708 C 480 698, 540 698, 606 706"/>
+
+        <text x="450" y="754" text-anchor="middle">Kopf<tspan class="sub lv3" x="450" dy="1.2em">Caput</tspan></text>
+        <text class="lv2" x="492" y="762" text-anchor="middle">Hals</text>
+        <line class="ll" x1="545" y1="755" x2="545" y2="741"/>
+        <text x="545" y="761" text-anchor="middle">Körper<tspan class="sub lv3" x="545" dy="1.2em">Corpus</tspan></text>
+        <text x="623" y="731" text-anchor="middle">Schwanz<tspan class="sub lv3" x="623" dy="1.2em">Cauda</tspan></text>
+        <text class="lv3" x="460" y="782" text-anchor="middle">Uncinate-Fortsatz</text>
+        <line class="ll lv2" x1="592" y1="747" x2="574" y2="715"/>
+        <text class="lv2" x="602" y="753" text-anchor="middle">Pankreasgang<tspan class="sub lv3" x="602" dy="1.2em">Ductus Wirsung</tspan></text>
+        <line class="ll" x1="402" y1="744" x2="423" y2="739"/>
+        <text x="401" y="746" text-anchor="end">Ampulla Vateri</text>
+        <text class="lv3" x="401" y="722" text-anchor="end">Ductus Santorini (Variante)</text>
+        <text class="lv3" x="470" y="790" text-anchor="middle">Inselzellen (schematisch)</text>
+        <text class="lv3" x="600" y="688" text-anchor="middle">A./V. splenica</text>
+      </g>
+
+      <!-- Dünndarm: Jejunum vs. Ileum, Zottenlupe -->
+      <g class="detail" data-for="dünndarm" style="--fs:5.8px">
+        <use href="#pJej" class="flat" stroke="#aa3c5a" stroke-opacity=".55" stroke-width="19" stroke-dasharray=".8 5"/>
+        <use href="#pIle" class="flat" stroke="#8f3a55" stroke-opacity=".3" stroke-width="17" stroke-dasharray=".6 9"/>
+        <g class="lv3" fill="#8b5cf6" stroke="#fff" stroke-width=".35" opacity=".9">
+          <ellipse cx="500" cy="931" rx="3" ry="2.2"/><ellipse cx="448" cy="940" rx="3" ry="2.2"/>
+          <ellipse cx="398" cy="934" rx="3" ry="2.2"/><ellipse cx="370" cy="956" rx="3" ry="2.2"/>
+          <ellipse cx="430" cy="966" rx="3" ry="2.2"/><ellipse cx="482" cy="976" rx="3" ry="2.2"/>
+          <ellipse cx="532" cy="970" rx="3" ry="2.2"/><ellipse cx="498" cy="993" rx="3" ry="2.2"/>
+          <ellipse cx="430" cy="994" rx="3" ry="2.2"/><ellipse cx="378" cy="990" rx="3" ry="2.2"/>
+        </g>
+        <text class="lv2" x="458" y="888" text-anchor="middle">Leerdarm<tspan class="sub lv3" x="458" dy="1.2em">Jejunum – Plicae circulares</tspan></text>
+        <text class="lv2" x="458" y="986" text-anchor="middle">Krummdarm<tspan class="sub lv3" x="458" dy="1.2em">Ileum – Peyer-Plaques</tspan></text>
+        <line class="ll lv2" x1="340" y1="1010" x2="332" y2="970"/>
+        <text class="lv2" x="338" y="1017">Ileozäkalklappe</text>
+        <text class="lv3" x="566" y="800">Darmwand vereinfacht</text>
+
+        <line class="ll" x1="551" y1="918" x2="591" y2="921"/>
+        <circle cx="628" cy="925" r="38" fill="#101c28"/>
+        <g clip-path="url(#lensClip)">
+          <rect x="586" y="948" width="84" height="20" fill="#eaa3b1"/>
+          <path d="M 586 954 L 670 954" stroke="#d6303a" stroke-width="1.4"/>
+          <path d="M 586 959 L 670 959" stroke="#e8c13a" stroke-width="1.4"/>
+          <g fill="#f8c6d0" stroke="#b9566e" stroke-width="1">
+            <use href="#pVillus" x="604"/><use href="#pVillus" x="620"/><use href="#pVillus" x="636"/><use href="#pVillus" x="652"/>
+          </g>
+          <g class="lv3" fill="none" stroke="#6d2440" stroke-width="1.8" stroke-dasharray=".5 .9">
+            <use href="#pVillus" x="604"/><use href="#pVillus" x="620"/><use href="#pVillus" x="636"/><use href="#pVillus" x="652"/>
+          </g>
+          <path stroke="#e8c13a" stroke-width="1.6" stroke-linecap="round" d="M 604 954 L 604 914 M 620 954 L 620 914 M 636 954 L 636 914 M 652 954 L 652 914"/>
+          <path fill="none" stroke="#d6303a" stroke-width=".8"
+            d="M 600.5 954 L 600.5 914 Q 604 908.5 607.5 914 L 607.5 954 M 616.5 954 L 616.5 914 Q 620 908.5 623.5 914 L 623.5 954 M 632.5 954 L 632.5 914 Q 636 908.5 639.5 914 L 639.5 954 M 648.5 954 L 648.5 914 Q 652 908.5 655.5 914 L 655.5 954"/>
+        </g>
+        <circle cx="628" cy="925" r="38" fill="none" stroke="#e6edf3" stroke-width="1.6"/>
+        <text x="628" y="975" text-anchor="middle">Darmzotten (vergrößert)</text>
+        <text class="sub lv2" x="628" y="983" text-anchor="middle">rot: Blutkapillaren</text>
+        <text class="sub lv2" x="628" y="990" text-anchor="middle">gelb: Lymphgefäß</text>
+        <text class="sub lv3" x="628" y="997" text-anchor="middle">gestrichelt: Bürstensaum</text>
+      </g>
+
+      <!-- Dickdarm: Abschnitte, Tänien, Haustren, Fettanhängsel -->
+      <g class="detail" data-for="dickdarm" style="--fs:7px">
+        <use href="#pColon" class="tube lv3" stroke="#fff3d9" stroke-opacity=".5" stroke-width="4"/>
+        <use href="#pTaenia" class="flat lv2" fill="none" stroke="#fff8e8" stroke-width="2.2"/>
+        <text class="on" x="310" y="925" dy=".35em" text-anchor="middle" transform="rotate(-90 310 925)">Aufsteigender Dickdarm</text>
+        <text class="on" x="455" y="833.5" text-anchor="middle">Querverlaufender Dickdarm</text>
+        <text class="on" x="600" y="912" dy=".35em" text-anchor="middle" transform="rotate(90 600 912)">Absteigender Dickdarm</text>
+
+        <text x="284" y="1014" text-anchor="end">Blinddarm<tspan class="sub lv3" x="284" dy="1.2em">Caecum, ≈9 cm</tspan></text>
+        <line class="ll" x1="343" y1="1056" x2="336" y2="1052"/>
+        <text x="345" y="1060">Wurmfortsatz<tspan class="sub lv2"> (Appendix)</tspan></text>
+        <line class="ll" x1="565" y1="1062" x2="548" y2="1048"/>
+        <text x="567" y="1068">S-Darm<tspan class="sub lv2"> (Sigmoid)</tspan></text>
+        <text x="478" y="1088">Mastdarm<tspan class="sub lv2"> (Rektum, ≈12 cm)</tspan></text>
+        <text x="470" y="1131">After<tspan class="sub lv3" x="470" dy="1.2em">Anus</tspan></text>
+        <text class="lv2" x="286" y="808" text-anchor="end">Leberbiegung</text>
+        <text class="lv2" x="627" y="808">Milzbiegung</text>
+        <text class="lv2" x="628" y="902">Haustren</text>
+        <line class="ll lv2" x1="626" y1="950" x2="602" y2="950"/>
+        <text class="lv2" x="620" y="952.5">Tänien (3 Bänder)</text>
+        <text class="lv3" x="286" y="976" text-anchor="end">Ileozäkalklappe</text>
+        <line class="ll lv3" x1="288" y1="974" x2="324" y2="970"/>
+        <text class="lv3" x="628" y="1020">Fettanhängsel<tspan class="sub lv3" x="628" dy="1.2em">Epiploicae</tspan></text>
+        <text class="lv3" x="628" y="1056">≈1,5 m lang</text>
+      </g>
+
+      <!-- ================= Beschriftung der Übersicht ================= -->
+      <g class="olabels">
+        <g class="olabel hot" data-id="mund"><line x1="432" y1="186" x2="782" y2="186"/><circle cx="432" cy="186" r="3.5"/><text x="792" y="194">Mund</text></g>
+        <g class="olabel hot" data-id="speiseröhre"><line x1="470" y1="420" x2="782" y2="420"/><circle cx="470" cy="420" r="3.5"/><text x="792" y="428">Speiseröhre</text></g>
+        <g class="olabel hot" data-id="magen"><line x1="596" y1="600" x2="782" y2="600"/><circle cx="596" cy="600" r="3.5"/><text x="792" y="608">Magen</text></g>
+        <g class="olabel hot" data-id="bauchspeicheldrüse"><line x1="604" y1="708" x2="782" y2="722"/><circle cx="604" cy="708" r="3.5"/><text x="792" y="730">Bauchspeicheldrüse</text></g>
+        <g class="olabel hot" data-id="dickdarm"><line x1="606" y1="880" x2="782" y2="880"/><circle cx="606" cy="880" r="3.5"/><text x="792" y="888">Dickdarm</text></g>
+        <g class="olabel hot" data-id="dünndarm"><line x1="522" y1="934" x2="782" y2="944"/><circle cx="522" cy="934" r="3.5"/><text x="792" y="952">Dünndarm</text></g>
+        <g class="olabel hot" data-id="dickdarm"><line x1="458" y1="1084" x2="782" y2="1084"/><circle cx="458" cy="1084" r="3.5"/><text x="792" y="1092">Mastdarm</text></g>
+        <g class="olabel hot" data-id="dickdarm"><line x1="456" y1="1124" x2="782" y2="1136"/><circle cx="456" cy="1124" r="3.5"/><text x="792" y="1144">After</text></g>
+        <g class="olabel hot" data-id="leber-galle"><line x1="138" y1="590" x2="330" y2="590"/><circle cx="330" cy="590" r="3.5"/><text x="128" y="598" text-anchor="end">Leber</text></g>
+        <g class="olabel hot" data-id="leber-galle"><line x1="138" y1="656" x2="371" y2="656"/><circle cx="371" cy="656" r="3.5"/><text x="128" y="664" text-anchor="end">Gallenblase</text></g>
+        <g class="olabel hot" data-id="zwölffingerdarm"><line x1="138" y1="735" x2="412" y2="735"/><circle cx="412" cy="735" r="3.5"/><text x="128" y="743" text-anchor="end">Zwölffingerdarm</text></g>
+        <g class="olabel hot" data-id="dickdarm"><line x1="138" y1="1004" x2="302" y2="1004"/><circle cx="302" cy="1004" r="3.5"/><text x="128" y="1012" text-anchor="end">Blinddarm</text></g>
+      </g>
+    </svg>
+  </section>
+
+  <aside class="panel" aria-live="polite">
+    <div class="panel-head">
+      <div class="crumb" id="crumb">Übersicht</div>
+      <button type="button" class="back" id="backBtn" hidden>← Zurück zur Übersicht</button>
+    </div>
+    <div class="panel-body" id="panelBody">
+      <div class="welcome">
+        <h2>Willkommen!</h2>
+        <p>Klicke in der Zeichnung auf ein Organ, um heranzuzoomen und Details zu erhalten. Mit dem Regler oben links bestimmst du zentral, wie tief die Informationen gehen – von <b>Grundlagen</b> über <b>Fortgeschritten</b> bis zum <b>Expertenmodus</b> mit Enzymen und Zusammensetzungen.</p>
+        <p class="sources">Schematische Lehrzeichnung: Rumpf von vorn, Kopf im seitlichen Schnitt. Verdeckte Organe und innere Strukturen sind zur Veranschaulichung eingeblendet; nicht maßstabsgetreu. Quelle zur Orientierung: <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/23-1-overview-of-the-digestive-system">OpenStax: Verdauungssystem</a>.</p>
+        <span class="badge" id="welcomeBadge">Aktuell: Grundlagen</span>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+"use strict";
+
+const LEVELS = {
+  1:{name:"Grundlagen", desc:"Kurz & verständlich"},
+  2:{name:"Fortgeschritten", desc:"Aufbau, Gänge & Steuerung"},
+  3:{name:"Experte", desc:"Enzyme, Zusammensetzung & Zahlen"}
+};
+const OVERVIEW = [-80,0,1120,1170];
+
+/* ============================================================
+   INHALTE: 8 Organe, each section has a level (1–3).
+   Sections are cumulative: level 3 shows 1+2+3.
+   ============================================================ */
+const organs = {
+
+  "mund":{
+    name:"Mund & Speichel",
+    subtitle:"Zerkleinern, befeuchten, schmecken – die erste Verdauungsstufe",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Im Mund wird die Nahrung zerkaut, mit Speichel durchfeuchtet und zu einem schluckbaren Bissen (Bolus) geformt. Schon hier beginnt die Verdauung der Stärke.",
+       list:["Die Zähne zerkleinern die Nahrung mechanisch.","Die Zunge knetet den Bissen und formt ihn zum Schlucken.","Speichel macht die Nahrung gleitfähig und startet die Verdauung.","Geschmacksknospen prüfen, was wir zu uns nehmen."]},
+      {level:2,title:"Wo liegen die Speicheldrüsen?",
+       list:[
+         "<b>Glandula parotidea</b> (Ohrspeicheldrüse): liegt vor dem Ohr am Kieferwinkel. Ihr Ausführungsgang, der <i>Ductus parotideus</i> (Stenon-Gang), zieht über den Backenmuskel und mündet in der Mundhöhle gegenüber dem 2. oberen großen Backenzahn.",
+         "<b>Glandula submandibularis</b> (Unterkieferdrüse): liegt unter dem Mundboden seitlich der Zunge. Der <i>Ductus submandibularis</i> (Wharton-Gang) mündet direkt neben dem Zungenbändchen.",
+         "<b>Glandula sublingualis</b> (Zungenunterdrüse): liegt unmittelbar unter der Zungenschleimhaut. Mehrere kleine Ausführungsgänge münden entlang der Unterzungenfalte; ein größerer Gang kann in den Unterkieferdrüsengang münden."
+       ]},
+      {level:2,title:"Wie gelangt der Speichel in den Mund?",
+       body:"Ausführungsgänge leiten das Drüsensekret in die Mundhöhle. Beim Kauen und bei Geschmacksreizen stimuliert das autonome Nervensystem, insbesondere der Parasympathicus, die Sekretion. Die Drüsenzellen geben Wasser, Elektrolyte und Proteine ab; Myoepithelzellen unterstützen das Auspressen des Sekrets. Insgesamt entstehen täglich etwa 0,5 bis 1,5 Liter Speichel."},
+      {level:2,title:"Einfluss von Zunge und Geschmack",
+        body:"Ein Teil der Zungenpapillen trägt Geschmacksknospen, die süß, sauer, salzig, bitter und umami unterscheiden. Schon Anblick, Geruch und vor allem der Geschmack der Speisen können über Reflexe die Speichelsekretion anregen. Saure Reize steigern die Speichelproduktion besonders stark; Zusammensetzung und Menge des Speichels hängen unter anderem vom Reiz und der Flussrate ab."},
+      {level:3,title:"Enzyme & Wirkstoffe im Speichel",
+       table:{head:["Enzym / Wirkstoff","Funktion","Herkunft","Eigenschaften"],rows:[
+         ["α-Amylase (Ptyalin)","Spaltet Stärke in Maltose und Dextrine","Ohrspeicheldrüse","pH-Optimum ≈ 6,7; wird im Magen durch Säure inaktiviert"],
+         ["Lipase (linguale Lipase)","Beginnt die Fettspaltung (Triglyceride)","Zunge (Papillen)","Bleibt im Magen wirksam; besonders bei Säuglingen wichtig"],
+         ["Lysozym","Zerstört Bakterien-Zellwände","Alle großen Drüsen","Antibakteriell"],
+         ["Lactoferrin","Bindet Eisen und hemmt Keime","Drüsen","Antimikrobiell"],
+         ["Sekretorisches IgA","Schützt die Mundschleimhaut","Drüsen","Immunabwehr der Schleimhäute"],
+         ["Kallikrein","Bildet Bradykinin","Drüsen","Fördert Durchblutung und Sekretion"]
+       ]}},
+      {level:3,title:"Zusammensetzung & Zahlen",
+       body:"Speichel besteht zu etwa <b>99 % aus Wasser</b>. Die festen Anteile (ca. 1 %) sind Elektrolyte (Natrium, Kalium, Chlorid, Hydrogencarbonat, Calcium), Enzyme und Schleimstoffe (Muzine). Der pH-Wert liegt in Ruhe bei etwa 6,2–7,6 und steigt bei starker Sekretion durch mehr Hydrogencarbonat an. Dadurch puffert der Speichel Säure und schützt den Zahnschmelz."}
+    ]
+  },
+
+  "speiseröhre":{
+    name:"Speiseröhre (Ösophagus)",
+    subtitle:"Der Transportweg vom Rachen zum Magen",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Die Speiseröhre ist etwa 25 Zentimeter lang. Sie transportiert den Bissen nicht einfach durch die Schwerkraft, sondern aktiv durch wellenförmige Muskelbewegungen zum Magen.",
+       list:["Wellenförmige Kontraktionen (Peristaltik) schieben den Bissen weiter.","Ein Ringmuskel am unteren Ende verhindert den Rückfluss von Magensäure.","Der Transport dauert nur wenige Sekunden."]},
+      {level:2,title:"Aufbau & Peristaltik",
+       body:"Die Wand besitzt eine innere Ringmuskelschicht und eine äußere Längsmuskelschicht. Nach dem Schlucken läuft eine <b>primäre peristaltische Welle</b> über die Röhre; bleibt ein Bissen hängen, erzeugt die Dehnung der Wand eine <b>sekundäre Welle</b>. Schleimdrüsen in der Wand befeuchten die Oberfläche und erleichtern das Gleiten. Die Schleimhaut ist aus mehrschichtigem Plattenepithel aufgebaut, das mechanisch robust ist."},
+      {level:3,title:"Details & Steuerung",
+       body:"Die Bewegung wird vom <i>Nervus vagus</i> und vom enterischen Nervensystem gesteuert. Am unteren Ende liegt der untere Ösophagussphinkter; ist er zu schwach, fließt saurer Mageninhalt zurück – die Refluxkrankheit (Sodbrennen). Das Muskelgewebe ist teils quergestreift (oberes Drittel), teils glatt (untere zwei Drittel) mit fließendem Übergang."}
+    ]
+  },
+
+  "magen":{
+    name:"Magen (Gaster)",
+    subtitle:"Speicher, Vermischung und Beginn der Eiweißverdauung",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Der Magen ist ein dehnbarer Sack. Er speichert die Nahrung, vermischt sie mit Magensaft und beginnt, Eiweiße zu verdauen.",
+       list:["Er fasst etwa 1 bis 1,5 Liter.","Die Muskulatur knetet den Bissen mit dem Magensaft zum Chymus.","Salzsäure denaturiert Eiweiße und tötet viele Keime.","Ein Schleimschutz verhindert, dass der Magen sich selbst verdaut."]},
+      {level:2,title:"Aufbau der Magenwand",
+        body:"Man unterscheidet Kardia (Eingang), Fundus (Magengrund), Korpus (Hauptteil), Antrum und Pylorus (Magenpförtner). Die Wand besteht aus Schleimhaut, Submukosa, einer dreischichtigen Muskulatur und der äußeren Serosa. In der Schleimhaut sitzen <b>Belegzellen</b> (Salzsäure und Intrinsic Factor), <b>Hauptzellen</b> (Pepsinogen) und schleimbildende Zellen."},
+      {level:3,title:"Magensaft: Enzyme & Faktoren",
+       table:{head:["Faktor","Funktion","Besonderheit"],rows:[
+         ["Salzsäure (HCl)","Denaturiert Eiweiß, tötet Keime, aktiviert Pepsinogen","pH im Magen ≈ 1,5–2,5"],
+         ["Pepsin","Spaltet Eiweiße in kleinere Peptide","Entsteht aus Pepsinogen durch Säure; wirkt bei saurem pH"],
+         ["Pepsinogen","Inaktive Vorstufe des Pepsins","Wird von Hauptzellen ausgeschüttet"],
+         ["Magenlipase","Beginnt Fettspaltung","Spielt gegenüber der Pankreaslipase nur eine kleine Rolle"],
+         ["Intrinsic Factor","Bindet Vitamin B12","Notwendig für dessen Aufnahme im Dünndarm"],
+         ["Prostaglandine","Fördern Schleim- und Bicarbonatbildung","Schützen die Schleimhaut vor der Säure"]
+       ]}}
+    ]
+  },
+
+  "zwölffingerdarm":{
+    name:"Zwölffingerdarm (Duodenum)",
+    subtitle:"Neutralisation und Übergabe an Galle und Pankreassaft",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Der Zwölffingerdarm ist der erste, etwa 25 Zentimeter lange Abschnitt des Dünndarms. Hier wird der saure Mageninhalt abgepuffert und mit Verdauungssäften versetzt.",
+       list:["Hydrogencarbonat neutralisiert die Magensäure.","Galle zerteilt Fette in kleine Tröpfchen.","Pankreasenzyme bauen Nährstoffe weiter ab.","Der pH-Wert steigt auf etwa 6 bis 7."]},
+      {level:2,title:"Hormonelle Steuerung",
+       body:"Trifft saurer Chymus auf die Schleimhaut, schüttet sie das Hormon <b>Secretin</b> aus – es regt die Bauchspeicheldrüse zur Ausscheidung von Hydrogencarbonat an. Fette und Eiweiße lösen die Freisetzung von <b>Cholecystokinin (CCK)</b> aus: Die Gallenblase zieht sich zusammen, der Pankreas liefert Enzyme, und der Schließmuskel am Gallengang erschlafft. <b>GIP</b> fördert zusätzlich die Insulinfreisetzung. Brunner-Drüsen in der Submukosa produzieren alkalischen Schleim."},
+      {level:3,title:"Säfte & Enzyme im Duodenum",
+        body:"Der Pankreassaft liefert <b>Pankreas-Amylase</b>, Vorstufen von <b>Trypsin</b>, <b>Chymotrypsin</b> und <b>Carboxypeptidase</b> sowie <b>Lipase</b> und <b>Nukleasen</b>. Enteropeptidase aktiviert Trypsinogen zu Trypsin. Gallensalze unterstützen die Emulgierung von Fetttröpfchen; später erleichtern gemischte Mizellen den Transport der Fettabbauprodukte zur Darmschleimhaut. Enzyme des Bürstensaums spalten unter anderem kleinere Zucker und Peptide weiter."}
+    ]
+  },
+
+  "leber-galle":{
+    name:"Leber & Galle",
+    subtitle:"Gallproduktion, Fettemulsion und zentrale Stoffwechselaufgaben",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Die Leber ist das größte innere Organ. Sie stellt Galle her, die in der Gallenblase gespeichert und bei Fettzufuhr in den Zwölffingerdarm abgegeben wird.",
+       list:["Galle zerteilt Fette, damit Enzyme sie besser verdauen können.","Die Gallenblase speichert und konzentriert die Galle.","Die Leber speichert Energie (Glykogen) und baut Abfallstoffe ab."]},
+      {level:2,title:"Die Gallenwege",
+       body:"Die Leberzellen (Hepatozyten) bilden Galle, die über kleine Gallenkanälchen in den <i>Ductus hepaticus communis</i> fließt. Über den <i>Ductus cysticus</i> gelangt sie in die Gallenblase und wird dort eingedickt. Bei Fett im Duodenum bewirkt das Hormon CCK, dass die Gallenblase sich zusammenzieht und der Schließmuskel (Oddi-Sphinkter) erschlafft. Über den <i>Ductus choledochus</i> tritt die Galle an der großen Papille zusammen mit dem Pankreasgang in den Darm aus."},
+      {level:3,title:"Bestandteile & Kreislauf der Galle",
+       body:"Galle enthält <b>Gallensalze</b> (z. B. Glycocholat und Taurocholat), <b>Bilirubin</b> (Abbauprodukt des roten Blutfarbstoffs), Cholesterin, Phospholipide und Hydrogencarbonat. Bilirubin wird im Darm zu Stercobilin umgebaut, das dem Stuhl seine Farbe gibt. Etwa 95 % der Gallensalze werden im letzten Dünndarmabschnitt wieder aufgenommen und gelangen über die Pfortader zurück zur Leber – dieser <b>enterohepatische Kreislauf</b> spart Synthesearbeit. Übersättigte Galle kann Gallensteine bilden."}
+    ]
+  },
+
+  "bauchspeicheldrüse":{
+    name:"Bauchspeicheldrüse (Pankreas)",
+    subtitle:"Enzymfabrik für die Verdauung und Hormone für den Blutzucker",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Die Bauchspeicheldrüse liegt hinter dem Magen. Sie liefert den größten Teil der Verdauungsenzyme und produziert die Hormone Insulin und Glukagon.",
+       list:["Pankreassaft neutralisiert die Magensäure mit Hydrogencarbonat.","Seine Enzyme bauen Kohlenhydrate, Eiweiße und Fette ab.","Insulin senkt den Blutzucker, Glukagon erhöht ihn."]},
+      {level:2,title:"Aufbau & Gänge",
+        body:"Die Drüse besteht aus vielen Acini (Bläschen), die Enzyme bilden, und aus Gangzellen, die eine hydrogencarbonatreiche Flüssigkeit abscheiden. Der Hauptgang (<i>Ductus pancreaticus</i>, Wirsung-Gang) vereint sich meist mit dem Gallengang vor der großen Papille im Zwölffingerdarm; ein Nebengang (<i>Ductus accessorius</i>, Santorini) kann zusätzlich vorhanden sein. Die Hormone werden dagegen direkt ins Blut abgegeben (endokrin)."},
+      {level:3,title:"Enzyme & Hormone im Detail",
+       table:{head:["Enzym / Hormon","Wirkung","Anmerkung"],rows:[
+         ["Pankreas-Amylase","Stärke → Maltose, Dextrine","pH-Optimum ≈ 6,7–7"],
+         ["Trypsin","Eiweiße → Peptide","Aus Trypsinogen durch Enterokinase aktiviert"],
+         ["Chymotrypsin","Eiweiße → Peptide","Aus Chymotrypsinogen aktiviert"],
+         ["Carboxypeptidase","Peptide → Aminosäuren","Spaltet vom Ende ab"],
+         ["Pankreaslipase + Colipase","Fette → Fettsäuren, Monoglyceride","Hauptfettverdauungsenzym"],
+         ["Phospholipase A₂","Phospholipide","Braucht Gallensalze"],
+         ["Nukleasen","DNA/RNA → Nukleotide","Für die Nukleinsäureverdauung"],
+         ["Insulin (β-Zellen)","Senkt den Blutzucker","Speichert Glucose als Glykogen"],
+         ["Glukagon (α-Zellen)","Erhöht den Blutzucker","Baut Glykogen ab"],
+         ["Somatostatin (δ-Zellen)","Hemmt andere Hormone","Bremst Sekretion"]
+       ]}}
+    ]
+  },
+
+  "dünndarm":{
+    name:"Dünndarm (Jejunum & Ileum)",
+    subtitle:"Hauptort der Nährstoffaufnahme",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Der Dünndarm ist etwa 5 bis 7 Meter lang. Hier werden die Nährstoffe durch die Darmwand ins Blut aufgenommen.",
+        list:["Falten, Zotten und Mikrovilli vergrößern die Oberfläche stark.","Einfachzucker und Aminosäuren gelangen ins Blut; die meisten Nahrungsfette zunächst in die Lymphe.","Der Darm mischt den Inhalt und schiebt ihn langsam weiter."]},
+      {level:2,title:"Wie die Aufnahme funktioniert",
+        body:"Die Schleimhaut bildet Falten, fingerförmige <b>Zotten</b> und auf den Zellen einen <b>Bürstensaum</b> aus Mikrovilli. Jede Zotte enthält Blutkapillaren und ein zentrales Lymphgefäß. Einfachzucker und Aminosäuren gehen ins Kapillarblut und über die Pfortader zur Leber; ein Großteil der Nahrungsfette wird als Chylomikronen in die Lymphbahn abgegeben. Ein großer Teil der Nährstoffaufnahme findet im Jejunum statt; das terminale Ileum ist besonders wichtig für die Aufnahme von Vitamin B12 und Gallensalzen."},
+      {level:3,title:"Bürstensaum-Enzyme & Transporter",
+       body:"Die Enzyme des Bürstensaums zerlegen die letzten Bausteine: <b>Maltase, Sucrase, Isomaltase, Lactase</b> (für Zucker), verschiedene <b>Peptidasen</b> und <b>Nukleotidasen</b>. Beim Transport arbeiten <b>SGLT1</b> (Glucose gemeinsam mit Natrium), <b>GLUT5</b> (Fructose) und die <b>Na⁺/K⁺-ATPase</b> zusammen, die den Natriumgradienten aufrechterhält. Im Ileum wird Vitamin B12 nur mit Hilfe des Intrinsic Factor aufgenommen; Peyer-Plaques in der Wand übernehmen immunologische Abwehr."}
+    ]
+  },
+
+  "dickdarm":{
+    name:"Dickdarm (Kolon)",
+    subtitle:"Wasserresorption, Bakterienflora und Stuhlbildung",
+    sections:[
+      {level:1,title:"Das Wichtigste",
+       body:"Der Dickdarm ist etwa 1,5 Meter lang. Er entzieht dem Darminhalt Wasser und Salz und beherbergt Milliarden Bakterien.",
+       list:["Er nimmt Wasser und Elektrolyte zurück.","Bakterien vergären unverdauliche Ballaststoffe.","Dabei entstehen Vitamin K und kurzkettige Fettsäuren.","Am Ende wird der Stuhl gespeichert und ausgeschieden."]},
+      {level:2,title:"Abschnitte & Besonderheiten",
+       body:"Der Dickdarm beginnt mit dem Blinddarm (Zäkum) und dem Wurmfortsatz (Appendix), geht in das aufsteigende, quer verlaufende und absteigende Kolon über, dann in das Sigmoid und endet im Mastdarm (Rektum) mit dem Anus. Seine Oberfläche zeigt <b>Haustren</b> (Taschen), die durch drei Längsmuskelbänder (<b>Tänien</b>) entstehen, sowie Fettanhängsel. Die Bewegungen sind langsamer als im Dünndarm; es gibt Massenbewegungen, die den Inhalt Richtung Rektum schieben."},
+      {level:3,title:"Mikrobiom & Fermentation",
+       body:"Das Mikrobiom besteht vor allem aus <b>Bacteroides</b>, <b>Firmicutes</b> und Actinobacteria. Es vergärt Ballaststoffe zu <b>kurzkettigen Fettsäuren</b> (Acetat, Propionat, Butyrat), die den Dickdarmzellen als Energiequelle dienen, sowie zu Gasen (CO₂, Wasserstoff, Methan). Bakterien stellen außerdem <b>Vitamin K₂</b> und Biotin her. Der Stuhl besteht zu etwa 75 % aus Wasser; der Rest sind Bakterien, Ballaststoffe, Fette und Eiweißreste."}
+    ]
+  }
+};
+
+const svg = document.getElementById("atlas");
+const ZOOM = {
+  "mund":[300,25,320,270],
+  "speiseröhre":[330,215,300,365],
+  "magen":[385,495,315,245],
+  "leber-galle":[250,495,300,275],
+  "zwölffingerdarm":[340,640,232,178],
+  "bauchspeicheldrüse":[305,650,360,160],
+  "dünndarm":[325,770,355,257],
+  "dickdarm":[215,772,470,385]
+};
+let currentVB = OVERVIEW.slice();
+let activeId = null;
+let level = 1;
+let rafId = 0;
+document.body.dataset.level = 1;
+
+function easeInOutCubic(t){return t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;}
+
+function animateViewBox(target, duration = 750){
+  cancelAnimationFrame(rafId);
+  const start = currentVB.slice();
+  const t0 = performance.now();
+  function frame(now){
+    const p = Math.min(1,(now-t0)/duration);
+    const e = easeInOutCubic(p);
+    currentVB = start.map((s,i)=> s + (target[i]-s)*e);
+    svg.setAttribute("viewBox", currentVB.map(n=>Math.round(n*10)/10).join(" "));
+    if(p<1) rafId = requestAnimationFrame(frame);
+  }
+  rafId = requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   PANEL-RENDERING (stufenabhängig, kumulativ)
+   ============================================================ */
+const panelBody = document.getElementById("panelBody");
+const crumb = document.getElementById("crumb");
+const backBtn = document.getElementById("backBtn");
+const stageHint = document.getElementById("stageHint");
+
+function sectionHTML(s){
+  let h = `<section class="sect"><div class="sect-head"><h3>${s.title}</h3><span class="tag l${s.level}">${LEVELS[s.level].name}</span></div>`;
+  if(s.body) h += `<p>${s.body}</p>`;
+  if(s.list) h += `<ul>${s.list.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  if(s.table){
+    h += `<div class="table-wrap"><table><thead><tr>${s.table.head.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>`;
+    h += s.table.rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("");
+    h += `</tbody></table></div>`;
+  }
+  if(s.note) h += `<p class="note">${s.note}</p>`;
+  return h + `</section>`;
+}
+
+function renderPanel(){
+  if(!activeId){
+    panelBody.innerHTML = `<div class="welcome"><h2>Willkommen!</h2>
+      <p>Klicke in der Zeichnung auf ein Organ, um heranzuzoomen und Details zu erhalten. Mit dem Regler oben bestimmst du zentral, wie tief die Informationen gehen – von <b>Grundlagen</b> über <b>Fortgeschritten</b> bis zum <b>Expertenmodus</b> mit Enzymen und Zusammensetzungen.</p>
+        <p class="sources">Schematische Lehrzeichnung: Rumpf von vorn, Kopf im seitlichen Schnitt. Verdeckte Organe und innere Strukturen sind zur Veranschaulichung eingeblendet; nicht maßstabsgetreu. Quelle zur Orientierung: <a href="https://openstax.org/books/anatomy-and-physiology-2e/pages/23-1-overview-of-the-digestive-system">OpenStax: Verdauungssystem</a>.</p>
+      <span class="badge">Aktuell: ${LEVELS[level].name}</span></div>`;
+    return;
+  }
+  const o = organs[activeId];
+  const sections = o.sections.filter(s=>s.level<=level);
+  panelBody.innerHTML = `<h2 class="organ-title">${o.name}</h2><p class="subtitle">${o.subtitle}</p>` + sections.map(sectionHTML).join("");
+  panelBody.scrollTop = 0;
+}
+
+function selectOrgan(id){
+  activeId = id;
+  document.querySelectorAll(".organ").forEach(g=>g.classList.toggle("active", g.dataset.id===id));
+  document.querySelectorAll(".detail").forEach(g=>g.classList.toggle("show", g.dataset.for===id));
+  svg.classList.add("zoomed");
+  animateViewBox(ZOOM[id]);
+  crumb.innerHTML = `Übersicht <span>›</span> <b>${organs[id].name}</b>`;
+  backBtn.hidden = false;
+  stageHint.textContent = "Innere Strukturen eingeblendet · Beschriftung je Wissenslevel";
+  renderPanel();
+}
+
+function goBack(){
+  if(!activeId) return;
+  activeId = null;
+  document.querySelectorAll(".organ").forEach(g=>g.classList.remove("active"));
+  document.querySelectorAll(".detail").forEach(g=>g.classList.remove("show"));
+  svg.classList.remove("zoomed");
+  animateViewBox(OVERVIEW);
+  crumb.textContent = "Übersicht";
+  backBtn.hidden = true;
+  stageHint.textContent = "Rumpf von vorne · Kopf im seitlichen Schnitt";
+  renderPanel();
+}
+
+document.querySelectorAll(".hot").forEach(g=>{
+  g.addEventListener("click", ()=>selectOrgan(g.dataset.id));
+  g.addEventListener("keydown", e=>{
+    if(e.key==="Enter" || e.key===" "){ e.preventDefault(); selectOrgan(g.dataset.id); }
+  });
+});
+backBtn.addEventListener("click", goBack);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") goBack(); });
+
+/* ============================================================
+   ZENTRALER LEVEL-SCHALTER
+   ============================================================ */
+const levelDesc = document.getElementById("levelDesc");
+document.querySelectorAll(".levels button").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    level = Number(btn.dataset.level);
+    document.body.dataset.level = level;
+    document.querySelectorAll(".levels button").forEach(b=>{
+      const on = b===btn;
+      b.classList.toggle("active",on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    levelDesc.textContent = LEVELS[level].desc;
+    renderPanel();
+  });
+});
+</script>
+</body>
+</html>

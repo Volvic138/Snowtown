@@ -1,0 +1,265 @@
+<!doctype html><html lang=de><meta charset=utf-8><title>SEKTOR 09</title><link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#101a22;color:white;font: bold 18px monospace;overflow:hidden}canvas,section,#flash{position:absolute;inset:0}section{display:grid;align-content:center;padding:9vw;background:linear-gradient(90deg,#041320ee,transparent);z-index:3}h1{font:900 clamp(44px,9vw,150px)/1 Arial;margin:16px 0;letter-spacing:-.065em}small,#msg{color:#ffad45;letter-spacing:4px}button{background:#ffad45;color:#101820;border:0;padding:18px 32px;width:max-content;font:inherit;cursor:pointer}p{line-height:1.8;font-size:15px}#hud{position:absolute;inset:0;pointer-events:none;text-shadow:0 2px 5px black}#stats,#ammo{position:absolute;bottom:6%;font-size:25px}#stats{left:5%}#ammo{right:5%}#msg{position:absolute;top:8%;width:100%;text-align:center}#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:26px}#film{position:absolute;inset:0;border-block:10vh solid black;text-align:center;display:flex;align-items:end;justify-content:center;padding:25px}#flash{pointer-events:none;background:radial-gradient(transparent 35%,#e21c09);opacity:0}
+#stats,#ammo{font:700 18px Arial;letter-spacing:2px;background:#10181e9c;padding:12px 18px;border-bottom:2px solid #ffad45}
+#msg{font:700 13px Arial;top:5%;letter-spacing:3px;color:#fff}
+#cross{font:400 21px Arial}
+#menu{background:linear-gradient(90deg,#03101cef 0%,#03101c99 38%,transparent 83%)}
+#menu nav{display:flex;gap:8px;margin:8px 0 14px}nav a{font:700 13px Arial;text-decoration:none;text-transform:uppercase;letter-spacing:2px;padding:12px 16px;color:#c8dde8;border:1px solid #a4d1e759;background:#0a1928b8}nav a:hover,nav a.active{color:#fff;border-color:#fb9c4d;box-shadow:inset 0 -3px #ff802d}
+#stats,#ammo{background:linear-gradient(100deg,#081722dc,#08172295);border-bottom:2px solid #73dfed;border-radius:3px;font:800 19px Arial;letter-spacing:1px}
+#stats{border-bottom-color:#ff604f}#stats:before{content:'✚ ';color:#ff654b}#ammo:before{content:'▰ ';color:#7be8ff}#cross{color:#bafcff}
+@media(max-aspect-ratio:17/10){#ammo{right:auto;left:5%;bottom:calc(6% + 56px)}}
+#msg{font-size:11px;color:#deeff7;text-shadow:0 1px 3px #000;background:linear-gradient(90deg,transparent,#0512228c,transparent);padding:8px 0}
+#menu{padding:0 6vw;background:none;grid-template-columns:40% 57%;gap:3%;align-items:center;align-content:center;font-family:Arial,sans-serif;box-sizing:border-box;overflow-y:auto}
+#menu[hidden]{display:none}#menu h1{font:1000 clamp(32px,6.25vw,125px)/.99 Arial;letter-spacing:-.078em;margin:1.4vw 0 2.5vw;white-space:nowrap}#title span{color:#ffab46}
+#menu small,.caption,.studioHeader,.stamp{font:700 clamp(10px,.83vw,15px)/1.4 monospace;letter-spacing:.16em;text-transform:uppercase}
+#locationName{display:flex;align-items:center;gap:11px;color:#b8d4e3;letter-spacing:.13em}
+#locationName:before,.stamp:before{content:'';transform:skew(-20deg);height:1em;width:21px;display:inline-block;background:repeating-linear-gradient(90deg,#ffac46 0 5px,transparent 5px 8px)}
+#menu nav{gap:8px;margin:.7rem 0 1.2rem}#menu nav a,.switch button{font:700 clamp(11px,1vw,17px) Arial;letter-spacing:.02em;text-transform:none;color:#b6c7d1;background:#0c19268c;border:1px solid #a9cfe043;box-shadow:none;padding:.8em 1.15em;transition:.18s}
+#menu nav a:hover,.switch button:hover{color:#fff;border-color:#ffab46}
+#menu nav a.active,.switch button.active{color:#fff;background:#ffab4624;border-color:#ffab46;box-shadow:inset 0 -2px #ffab46;transition:none}
+#start{display:flex;justify-content:space-between;align-items:center;min-width:65%;text-align:left;gap:30px;background:#ffac46;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);font:800 clamp(12px,1.25vw,20px) Arial;letter-spacing:.035em;padding:1.1em 1.4em}#start:after{content:'➜';font:900 1.2em Arial}#start:hover{background:#ffca80}
+.caption{color:#afc2cd}.mission{color:#cfdae1;font-size:clamp(13px,1.12vw,18px);margin:1rem 0 1.7rem;font-weight:400;line-height:1.5}
+#showcase{position:relative;display:grid;grid-template-rows:auto min(52vh,30vw) auto;align-items:center}
+.studioHeader,.switch{display:flex;justify-content:space-between;align-items:center;gap:8px}.studioHeader{color:#aac5d5;border-bottom:1px solid #d3eaff46;padding-bottom:14px}.stamp{display:flex;align-items:center;gap:10px;color:#ffb054}
+#turntable{position:relative;align-self:stretch;cursor:grab;touch-action:none;outline-offset:4px}#turntable:active{cursor:grabbing}
+#turntable:before,#turntable:after{content:'+';position:absolute;top:48%;font:400 17px monospace;color:#cce6f6ab}#turntable:after{right:0}
+.modelInfo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:1.2vw 0 0;border-top:1px solid #d3eaff46}
+#modelTitle{font-weight:900;font-size:clamp(20px,2.1vw,40px);letter-spacing:-.035em}#finishName{display:block;color:#c2d3de;font:500 clamp(12px,1vw,18px) Arial;margin-top:5px}
+.controls{position:absolute;bottom:4vh;left:6vw;right:6vw;display:flex;gap:1.45vw;flex-wrap:wrap;align-items:center;border-top:1px solid #d3eaff30;padding-top:2vh;color:#c2d0db;font:400 clamp(11px,.94vw,16px) Arial}.controls b{white-space:nowrap;font-weight:400}kbd{display:inline-block;border-radius:3px;border:1px solid #acc6d94d;background:#0c1b27aa;color:white;font:bold .92em monospace;padding:4px 6px;margin-right:5px}
+@media(max-height:620px){.controls{display:none}#showcase{grid-template-rows:auto 56vh auto}#menu h1{margin-bottom:1.2rem}.mission{margin:.8rem 0}}
+@media(max-width:880px){.modelInfo{gap:4px}.switch button{padding:.72em}.switch{gap:5px}.studioHeader{font-size:9px;letter-spacing:.08em}.stamp{letter-spacing:.08em}.controls{gap:6px}}
+@media(max-width:760px) and (orientation:portrait){#menu{grid-template-columns:100%;align-content:safe center;gap:3vh;background:#06121e32;padding-block:4vh}#menu h1{font-size:12vw;margin:1vh 0 2vh}.mission{display:none}.controls{display:none}#showcase{grid-template-rows:auto 32vh auto}.modelInfo{padding-top:2vh}#start{width:100%}.switch button{padding:10px}}
+</style><body><script src="sektor-three.min.js"></script>
+<script src="sektor-material.js"></script><script src="sektor-dusk.js"></script><script src="sektor-light.js"></script><script src="sektor-roof.js"></script><script src="sektor-aurora.js"></script><script src="sektor-aurora-ii.js"></script><script src="sektor-arachne.js"></script><script src="sektor-phalanx.js"></script><script src="sektor-studio.js"></script><script src="sektor-synth.js"></script><script src="sektor-art.js"></script>
+<script>const renderer=new THREE.WebGLRenderer({antialias:true});document.body.append(renderer.domElement)</script>
+<div id=flash></div><div id=hud><div id=msg></div><div id=stats></div><div id=ammo></div><div id=cross>+</div></div><div id=film></div>
+<section id=menu>
+  <div><small id=locationName></small><h1 id=title>SEKTOR <span>09</span></h1>
+    <div class=caption>Einsatzort</div>
+    <nav><a id=roofLink href="Sektor.html">Dachterrasse</a><a id=yardLink href="Sektor.html?karte=hof">Frachthof</a></nav>
+    <p class=mission>Halte die Stellung über drei Angriffswellen.</p>
+    <button id=start>MISSION STARTEN</button>
+  </div>
+  <div id=showcase>
+    <div class=studioHeader><span class=stamp>3D-Vorschau</span><span>↔ Zum Drehen ziehen</span></div>
+    <div id=turntable tabindex=0 role=group aria-label="Modell drehen: ziehen oder Pfeiltasten drücken"></div>
+    <div class=modelInfo><div aria-live=polite><div id=modelTitle></div><span id=finishName></span></div>
+      <div class=switch><button id=classic>Original</button><button id=modern>Mark II</button><button id=phalanx>Phalanx</button></div>
+    </div>
+  </div>
+  <div class=controls><b><kbd>WASD</kbd>Bewegen</b><b><kbd>Shift</kbd>Sprint</b><b><kbd>Leertaste</kbd>Springen</b><b><kbd>LMB</kbd>Feuern</b><b><kbd>RMB</kbd>Zoom</b><b><kbd>R</kbd>Nachladen</b><b><kbd>Esc</kbd>Pause</b><b><kbd>Enter</kbd>Film überspringen</b></div>
+</section>
+<script>
+const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(73,1,.035,180),V=(...a)=>new T.Vector3(...a),$=id=>document.getElementById(id),canvas=renderer.domElement;
+S.add(C);S.background=new T.Color(0x849caf);S.fog=new T.FogExp2(0x849caf,.023);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()};onresize();
+S.add(new T.HemisphereLight(0xe2f5ff,0x676477,1.8));let sun=new T.DirectionalLight(0xffdfac,2.6);sun.position.set(-22,35,-12);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-33,right:33,top:33,bottom:-33,far:95});sun.shadow.mapSize.set(2048,2048);S.add(sun);
+const cube=new T.BoxGeometry(),mats={},walls=[],bots=[],shots=[],debris=[];
+function box(x,y,z,w,h,d,color,parent=S,lit=false){let k=color+':'+lit,m=new T.Mesh(cube,mats[k]??=lit?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color}));m.position.set(x,y,z);m.scale.set(w,h,d);m.castShadow=!lit;m.receiveShadow=true;parent.add(m);return m}
+function solid(x,y,z,w,h,d,c){walls.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)));return box(x,y,z,w,h,d,c)}
+const dark=0x253443,orange=0xef6724,white=0xd8dcd6;
+const roof=new URLSearchParams(location.search).get('karte')!=='hof';
+$(roof?'roofLink':'yardLink').classList.add('active');
+$('locationName').textContent=roof?'ORBITAL  //  SKYLINE · 20:47':'ORBITAL  //  FRÜHSCHICHT · 06:09';
+const art=buildYard();
+if(!roof)for(let [x,z,w,d,h] of [[-9,11,8,3,3],[10,9,4,7,3],[-14,-4,4,8,4],[8,-10,9,3,3],[0,-5,4,4,2.5],[-7,-14,6,3,3],[16,0,3,3,2],[-3,5,3,3,2]]){
+art.cargo(x,z,w,d,h)}
+art.batch();
+const viewModel=new T.Group(),gun=new T.Group();viewModel.scale.setScalar(.21);C.add(viewModel);viewModel.add(gun);
+let mode='menu',time=0,wave=0,hp,rounds,reload,cool,kick,yaw,pitch,hurt,hit,delay,fire,ground,audio,keys={},pos=V(),vel=V();
+let zoom=0,focusHeld=false,soundscape;
+const rnd=(a,b)=>a+Math.random()*(b-a);
+// Blast shockwave tunables (exposed for balancing).
+const blastCfg={radius:9,strength:11,lift:7.5,stagger:1.4,inner:.55};
+const reloadDuration=1.4,magSizes=[24,24,8];
+let weapon=1;
+const stalkerCfg={stalkerSpeed:1.9,stalkerHp:12,stalkerFireInterval:2.8,stalkerProjectileDamage:30,stalkerStepInterval:1.9,stalkerCountPerWave:2,stalkerFireRange:8};
+const voiceLines=['Target detected.','Kill mode activated.','Hostile acquired.','Engaging.','Threat confirmed.'];
+let voicePicked=null;
+function pickVoice(){if(voicePicked!==null||!('speechSynthesis' in window))return;const vs=speechSynthesis.getVoices();voicePicked=vs.find(v=>/en/i.test(v.lang)&&/[Mm]ale|David|Mark|George|Eric|Daniel/i.test(v.name))||vs.find(v=>/en/i.test(v.lang))||vs[0]||null;}
+if('speechSynthesis' in window){speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}
+function sayLine(b){
+  b.spotted=true;
+  if('speechSynthesis' in window){
+    const u=new SpeechSynthesisUtterance(voiceLines[Math.floor(Math.random()*voiceLines.length)]);
+    u.pitch=.5;u.rate=.93;u.volume=Math.max(.18,.95/(1+C.position.distanceTo(b.position)*.05));
+    if(voicePicked)u.voice=voicePicked;
+    speechSynthesis.speak(u);
+  }
+  soundscape?.play('alert',b.position);
+}
+function tone(f,d){if(!audio)return;let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;o.type='triangle';o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*.18,t+d);g.gain.value=.14;g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(audio.destination);o.start();o.stop(t+d)}
+function spawn(){wave++;delay=2;hp=Math.min(100,hp+25);
+  for(let i=0;i<wave+2;i++){let b=new T.Group();S.add(b);b.position.set(roof?(i-(wave+1)/2)*7:-16+i*8,4.8,-18);art.drone(b);Object.assign(b,{kind:'drone',life:3,timer:1+i*.47,phase:i*2,bv:V(),stagger:0,spin:V(),hitCenter:V(),hitR:.83,spotted:false});bots.push(b)}
+  for(let i=0;i<stalkerCfg.stalkerCountPerWave;i++){let s=new T.Group();S.add(s);s.position.set((i?1:-1)*(roof?14:16),0,-19);art.stalker(s);Object.assign(s,{kind:'stalker',life:stalkerCfg.stalkerHp,timer:2+rnd(0,.6),phase:i,bv:V(),stagger:0,spin:V(),hitCenter:V(0,1.05,0),hitR:1.15,gait:rnd(0,6),lastStep:1,heading:0,speed:0,recoil:0,flash:0});bots.push(s)}
+}
+art.finish(gun);
+function reset(){art.clearFx();if('speechSynthesis' in window)speechSynthesis.cancel();for(let a of [bots,shots,debris]){a.forEach(m=>S.remove(m));a.length=0}pos.set(0,0,17);vel.set(0,0,0);hp=100;rounds=magSizes[weapon];wave=reload=cool=kick=yaw=pitch=hurt=hit=0;ground=true;spawn();change('intro')}
+function change(m){mode=m;time=0;fire=false;keys={};let menu=['menu','pause','win','loss'].includes(m);$('menu').hidden=!menu;$('hud').style.display=m==='play'?'block':'none';$('film').style.display=['intro','outro'].includes(m)?'flex':'none';gun.visible=m==='play';$('flash').style.opacity=0;soundscape&&soundscape.volume(menu?0:1);if(menu&&'speechSynthesis' in window)speechSynthesis.cancel();if(menu){document.exitPointerLock();if(m!=='menu')$('title').textContent=({pause:'PAUSE',win:'GESCHAFFT',loss:'VERLOREN'})[m];$('start').textContent=m==='pause'?'WEITER':'MISSION STARTEN'}}
+$('start').onclick=()=>{if(!audio){audio=new AudioContext();soundscape=createSoundscape(audio)}audio.resume();canvas.requestPointerLock()};document.onpointerlockchange=()=>{if(document.pointerLockElement===canvas){if(mode==='pause')change('play');else reset()}else if(mode==='play'||mode==='intro')change('pause')};
+onkeydown=e=>{keys[e.code]=true;if(e.code==='Enter'&&!e.repeat){if(mode==='intro')change('play');else if(mode==='outro')change('win')}if(mode==='play'&&e.code==='KeyR'&&!reload&&rounds<magSizes[weapon]){reload=reloadDuration;soundscape?.play('magOut')}};onkeyup=e=>keys[e.code]=false;
+onmousemove=e=>{if(mode==='play'){const speed=.002*(1-.54*zoom);yaw-=e.movementX*speed;pitch=T.MathUtils.clamp(pitch-e.movementY*speed,-1.48,1.48)}};
+oncontextmenu=e=>{if(mode==='play')e.preventDefault()};
+onmousedown=e=>{if(mode==='play'){if(e.button===0)fire=true;if(e.button===2)focusHeld=true}};
+onmouseup=e=>{if(e.button===0)fire=false;if(e.button===2)focusHeld=false};
+function burst(p,n){
+  art.impact(p,n>10);
+  for(let i=0;i<n;i++){
+    const a=art.spark(p);
+    a.v=V(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(7);
+    a.ttl=.13+Math.random()*.4;debris.push(a);
+  }
+}
+function shoot(p,v,enemy,damage=12,big=false){let a=art.tracer(p,enemy,big);a.v=v;a.enemy=enemy;a.damage=damage;a.lookAt(p.clone().add(v));a.ttl=big?6:4;shots.push(a);soundscape?.play(enemy?(big?'stalkerFire':'drone'):'arc',enemy?p:C.position)}
+function scatterShot(){
+  const base=C.getWorldDirection(V());
+  for(let i=0;i<8;i++){
+    const d=V(base.x+(Math.random()-.5)*.28,base.y+(Math.random()-.5)*.28,base.z).normalize().multiplyScalar(62);
+    const a=art.tracer(C.position,false);a.v=d;a.enemy=false;a.damage=12;a.lookAt(C.position.clone().add(d));a.ttl=.85;shots.push(a);
+  }
+  soundscape?.play('scatter',C.position);art.impact(C.position,false);
+}
+function shockwave(origin){
+  const toKill=[];
+  for(const b of bots){
+    const dx=b.position.x-origin.x,dz=b.position.z-origin.z,d=Math.hypot(dx,dz);
+    if(d>=blastCfg.radius)continue;
+    const falloff=Math.max(0,1-Math.pow(d/blastCfg.radius,2));
+    const inv=d>1e-4?1/d:0;
+    const heavy=b.kind==='stalker';
+    b.bv.addScaledVector(V(dx*inv,0,dz*inv),blastCfg.strength*falloff*(heavy?.3:1));
+    b.bv.y+=blastCfg.lift*(.4+.6*falloff)*(heavy?.12:1);
+    b.stagger=blastCfg.stagger*(.4+.6*falloff)*(heavy?.6:1);
+    b.spin.set(rnd(-1,1),rnd(-1,1),rnd(-1,1)).multiplyScalar((3+7*falloff)*(heavy?.4:1));
+    if(d<blastCfg.radius*blastCfg.inner){
+      b.life-=1;hit=.18;tone(210,.07);
+      if(b.life<=0)toKill.push(b);
+    }
+  }
+  for(const b of toKill)killDrone(b);
+}
+function killDrone(b){
+  const i=bots.indexOf(b);if(i<0)return;
+  const wreck=b.position.clone();if(b.kind==='stalker')wreck.add(b.hitCenter);
+  bots.splice(i,1);S.remove(b);
+  art.explode(wreck,blastCfg.radius*(b.kind==='stalker'?1.35:1));soundscape?.play('blast',wreck);shockwave(wreck);
+}
+function blocked(x,z){for(const w of walls){if(w.max.y<.3)continue;if(x>w.min.x-.6&&x<w.max.x+.6&&z>w.min.z-.6&&z<w.max.z+.6)return true}return false}
+function updateStalker(b,dt){
+  const dx=C.position.x-b.position.x,dz=C.position.z-b.position.z;
+  const dist=Math.hypot(dx,dz);
+  // Smooth heading (shortest-angle turn) for weighty, deliberate turns.
+  const targetYaw=Math.atan2(dx,dz);
+  let delta=targetYaw-b.heading;delta=Math.atan2(Math.sin(delta),Math.cos(delta));
+  b.heading+=delta*(1-Math.exp(-6*dt));
+  b.rotation.y=b.heading;
+  // Inertial speed: accelerate toward a crawl, decelerate when reaching fire range.
+  const want=dist>stalkerCfg.stalkerFireRange?stalkerCfg.stalkerSpeed:0;
+  b.speed+=(want-b.speed)*(1-Math.exp(-(want?4:8)*dt));
+  // Move along heading + damped knockback, with wall sliding.
+  let nx=b.position.x+(Math.sin(b.heading)*b.speed+b.bv.x)*dt;
+  let nz=b.position.z+(Math.cos(b.heading)*b.speed+b.bv.z)*dt;
+  if(blocked(nx,b.position.z))nx=b.position.x;
+  if(blocked(b.position.x,nz))nz=b.position.z;
+  b.position.x=nx;b.position.z=nz;
+  b.bv.multiplyScalar(Math.exp(-3.5*dt));
+  b.bv.y-=7*dt;
+  if(b.bv.y<0&&b.position.y<.001)b.bv.y=0;
+  // Gait, body roll and footsteps.
+  if(b.speed>.2){
+    b.gait+=b.speed*dt*3.1;
+    const wave=Math.sin(b.gait);
+    for(const leg of b.legs)leg.pivot.rotation.x=leg.base+wave*(.3+.14*b.speed);
+    if((b.lastStep<=0&&wave>0)||(b.lastStep>=0&&wave<0))soundscape?.play('step',b.position);
+    b.lastStep=wave;
+  }else b.lastStep=1;
+  if(b.trunk){
+    b.trunk.position.y=Math.abs(Math.sin(b.gait))*.05*b.speed/2;
+    b.trunk.rotation.z=Math.sin(b.gait*.5)*.035;
+  }
+  b.position.y=T.MathUtils.damp(b.position.y,0,8,dt);
+  // Turret elevation to the player's head, charge-up telegraph, recoil and muzzle flash.
+  b.recoil*=Math.exp(-11*dt);b.flash*=Math.exp(-24*dt);
+  const pitch=Math.atan2(C.position.y-(b.position.y+1.3),Math.max(.5,dist));
+  const charge=Math.max(0,Math.min(1,(.55-b.timer)/.55));
+  if(b.turret)b.turret.rotation.x=-pitch+b.recoil*.22;
+  if(b.barrel)b.barrel.position.z=-.15*b.recoil;
+  if(b.trunk)b.trunk.rotation.x=b.recoil*.09;
+  if(b.muzzle){
+    b.muzzle.scale.setScalar(.8+charge*1.7+b.flash*4.5);
+    b.muzzle.material.opacity=.3+charge*.6+b.flash;
+  }
+  // Fire a slow, heavy shell.
+  if((b.timer-=dt)<0){
+    const muzzle=b.position.clone().add(V(0,1.3,0));
+    const aim=C.position.clone().add(V(0,1.3,0)).sub(muzzle);
+    aim.y+=4.905*Math.pow(aim.length()/14,2);
+    shoot(muzzle,aim.normalize().multiplyScalar(14),true,stalkerCfg.stalkerProjectileDamage,true);
+    b.timer=stalkerCfg.stalkerFireInterval+rnd(-.3,.3);
+    b.recoil=1;b.flash=1;
+  }
+}
+function move(dt){let input=V(+!!keys.KeyD-!!keys.KeyA,0,+!!keys.KeyS-!!keys.KeyW).normalize().applyAxisAngle(V(0,1,0),yaw).multiplyScalar(keys.ShiftLeft?9:5.6);for(let k of ['x','z'])vel[k]+=(input[k]-vel[k])*(1-Math.exp(-(ground?14:3)*dt));if(ground&&keys.Space)vel.y=5.4;vel.y-=9.81*dt;ground=false;
+let lo=V(-.35,0,-.35),hi=V(.35,1.8,.35);for(let k of ['x','z','y']){pos[k]+=vel[k]*dt;for(let w of walls){if(['x','y','z'].every(j=>pos[j]+hi[j]>w.min[j]&&pos[j]+lo[j]<w.max[j])){if(k==='y'&&vel.y<0)ground=true;pos[k]=vel[k]>0?w.min[k]-hi[k]:w.max[k]-lo[k];vel[k]=0}}}
+if(roof)for(const axis of ['x','z'])if(Math.abs(pos[axis])>21.24){pos[axis]=Math.sign(pos[axis])*21.24;vel[axis]=0}}
+function play(dt){move(dt);cool-=dt;hit-=dt;hurt=Math.max(0,hurt-dt);kick*=Math.exp(-14*dt);if(reload>0&&(reload-=dt)<=0){rounds=magSizes[weapon];soundscape?.play('magIn');tone(700,.09)}
+C.position.copy(pos);C.position.y+=1.58;C.rotation.set(pitch+kick*.13,yaw,0,'YXZ');
+if(fire&&cool<=0&&reload<=0){
+  if(weapon===2){scatterShot();cool=.7;kick=.26;}
+  else{shoot(C.position,C.getWorldDirection(V()).multiplyScalar(89),false);cool=.105;kick=.12;}
+  if(!--rounds){reload=reloadDuration;soundscape?.play('magOut')}
+}
+for(let b of bots){
+  if(b.stagger>0){
+    // Tumbled by the shockwave: gravity + decaying momentum, spin, no return fire.
+    b.stagger-=dt;
+    b.bv.y-=7*dt;
+    b.position.addScaledVector(b.bv,dt);
+    b.bv.multiplyScalar(Math.exp(-1.7*dt));
+    b.rotation.x+=b.spin.x*dt;b.rotation.y+=b.spin.y*dt;b.rotation.z+=b.spin.z*dt;
+    const floorY=b.kind==='stalker'?0:.8;
+    if(b.position.y<floorY){b.position.y=floorY;b.bv.y=Math.max(0,b.bv.y*.4)}
+  }else if(b.kind==='stalker'){
+    updateStalker(b,dt);
+  }else{
+    let dir=C.position.clone().sub(b.position);b.lookAt(C.position);dir.y=0;
+    b.position.y=T.MathUtils.damp(b.position.y,4.9+.56*Math.sin(time*2+b.phase),4,dt);
+    b.bv.multiplyScalar(Math.exp(-4.5*dt));
+    b.position.addScaledVector(b.bv,dt);
+    if(b.bv.lengthSq()>.01)b.rotation.set(-b.bv.z*.02,0,b.bv.x*.02);
+    if(!b.spotted&&b.position.distanceTo(pos)<24+(b.phase%4)*2)sayLine(b);
+    let side=V(-dir.z,0,dir.x).normalize();
+    b.position.addScaledVector(dir.normalize(),(b.position.distanceTo(pos)>10?2.7:0)*dt).addScaledVector(side,Math.cos(time+b.phase)*dt*2);
+    if((b.timer-=dt)<0){let aim=C.position.clone().sub(b.position);aim.y+=4.905*(aim.length()/21)**2-.45;shoot(b.position,aim.normalize().multiplyScalar(21),true);b.timer=2.8-wave*.25+Math.random()}
+  }
+  for(let k of ['x','z'])b.position[k]=T.MathUtils.clamp(b.position[k],-20,20);
+}
+for(let a of [...shots]){a.v.y-=9.81*dt;let ray=new T.Ray(a.position,a.v.clone().normalize()),len=a.v.length()*dt,target=null,point=V();function test(p,t){if(p&&p.distanceTo(a.position)<=len){len=p.distanceTo(a.position);target=t}}
+for(let w of walls)test(ray.intersectBox(w,point),w);if(a.enemy)test(ray.intersectBox(new T.Box3(pos.clone().add(V(-.43,0,-.43)),pos.clone().add(V(.43,1.85,.43))),point),pos);else for(let b of bots)test(ray.intersectSphere(new T.Sphere(b.position.clone().add(b.hitCenter),b.hitR),point),b);
+a.position.addScaledVector(ray.direction,len);if(target|| (a.ttl-=dt)<0){S.remove(a);shots.splice(shots.indexOf(a),1);if(target===pos){hp-=a.damage;hurt=.45;tone(80,.3)}else if(target){burst(a.position,4);if(target.life){hit=.13;if(--target.life<=0)killDrone(target)}}}}
+for(let a of [...debris]){a.v.y-=9.81*dt;a.position.addScaledVector(a.v,dt);a.lookAt(a.position.clone().add(a.v));a.scale.z=a.ttl*.23;if((a.ttl-=dt)<0){S.remove(a);debris.splice(debris.indexOf(a),1)}}
+$('stats').textContent=Math.max(hp,0)+'  / 100';$('ammo').textContent=reload>0?'NACHLADEN …':rounds+' / '+magSizes[weapon];$('cross').textContent=hit>0?'×':zoom>.8?'·':'+';$('flash').style.opacity=hurt*2;const drones=bots.filter(b=>b.kind!=='stalker').length,stalkers=bots.length-drones;$('msg').textContent=`WELLE ${wave}/3 · ${drones} DROHNEN${stalkers?' · '+stalkers+' STALKER':''}`;
+if(hp<=0)change('loss');else if(!bots.length){if(wave===3)change('outro');else if((delay-=dt)<0)spawn()}}
+change('menu');let last=performance.now();
+function frame(now){
+  let dt=Math.min(.06,(now-last)/1000);last=now;time+=dt;
+  if(mode==='play'){
+    let n=Math.ceil(dt*120);for(let i=0;i<n&&mode==='play';i++)play(dt/n)
+  }else if(mode==='intro'||mode==='outro'){
+    let end=mode==='outro',u=Math.min(time/5,1),t=u*u*(3-2*u);
+    $('film').textContent=roof?(end?'20:52 // Dach gesichert. Landefreigabe erteilt.':'20:47 // Drohnen über der Skyline. Halte den Landeplatz.'):(end?'06:14 // Luftraum gesichert. Abholung bestätigt.':'06:09 // Kontakt im Norden. Halte den Frachthof.');
+    if(end){C.position.set(12*t,6+20*t,17);C.lookAt(pos)}
+    else if(roof){C.position.set(6*(1-t),10-8.42*t,1+16*t);C.lookAt(-28*(1-t),8-6.42*t,-18)}
+    else{C.position.set(14*(1-t),13-11.42*t,-9+26*t);C.lookAt(0,5-3.42*t,-18)}
+    if(u===1)change(end?'win':'play')
+  }else if(mode!=='pause'){
+    if(roof){C.position.set(-6,3.5,16);C.lookAt(-8,2,-12)}else{C.position.set(-7.5,3.8,18);C.lookAt(3,3,-10)}
+  }
+  if(mode!=='play')focusHeld=false;
+  zoom=T.MathUtils.damp(zoom,focusHeld&&reload<=0?1:0,18,dt);
+  C.fov=73-34*zoom;C.updateProjectionMatrix();
+  art.draw(now,dt);requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></body></html>
